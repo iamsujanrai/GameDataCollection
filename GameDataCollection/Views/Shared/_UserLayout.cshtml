@@ -42,6 +42,7 @@
                 </li>
             </ul>
 
+            @* Messages button hidden from the user's view. Remove the Razor comment to show it again.
             <!-- Chat notification -->
             <ul class="navbar-nav ml-auto mr-2">
                 <li class="nav-item">
@@ -51,6 +52,8 @@
                     </a>
                 </li>
             </ul>
+            *@
+            <ul class="navbar-nav ml-auto mr-2"></ul>
 
             <!-- SEARCH FORM -->
             <form class="form-inline ml-3">
@@ -103,6 +106,7 @@
                                 <p>Spin Wheel</p>
                             </a>
                         </li>
+                        @* Messages link hidden from the user's view. Remove the Razor comment to show it again.
                         <li class="nav-item">
                             <a href="/Chat/Index" class="nav-link">
                                 <i class="nav-icon fas fa-comments"></i>
@@ -112,6 +116,7 @@
                                 </p>
                             </a>
                         </li>
+                        *@
                         <li class="nav-item">
                             <a href="/UserDashboard/ChangePassword" class="nav-link">
                                 <i class="nav-icon fas fa-key"></i>
@@ -177,6 +182,56 @@
         <!-- /.control-sidebar -->
     </div>
     <!-- ./wrapper -->
+
+    <!-- Pinned message button (phones only) — stays put while the page scrolls and opens a chat popup -->
+    <style>
+        #chatFab {
+            position: fixed;
+            right: 16px;
+            bottom: 16px;
+            bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            border: 0;
+            z-index: 1040;
+            box-shadow: 0 4px 12px rgba(0,0,0,.35);
+            font-size: 22px;
+            line-height: 1;
+        }
+        #chatFab .badge { position: absolute; top: -2px; right: -2px; }
+        #chatPopupBox { height: 50vh; max-height: 360px; overflow-y: auto; }
+    </style>
+    <button id="chatFab" type="button" class="btn btn-warning d-md-none" aria-label="Messages" title="Messages">
+        <i class="fas fa-comments"></i>
+        <span id="chat-badge-fab" class="badge badge-danger" style="display:none;">0</span>
+    </button>
+
+    <div class="modal fade" id="chatPopup" tabindex="-1" role="dialog" aria-labelledby="chatPopupTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h5 class="modal-title" id="chatPopupTitle"><i class="fas fa-comments mr-2"></i>Messages</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <div class="modal-body p-2">
+                    <div id="chatPopupBox"></div>
+                </div>
+                <div class="modal-footer p-2 d-block">
+                    @Html.AntiForgeryToken()
+                    <div class="d-flex">
+                        <input id="chatPopupInput" type="text" class="form-control mr-2"
+                               placeholder="Type your message..." autocomplete="off" maxlength="1000" />
+                        <button id="chatPopupSend" type="button" class="btn btn-primary" aria-label="Send">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                    <small id="chatPopupError" class="text-danger" style="display:none;"></small>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- jQuery -->
     <script src="~/plugins/jquery/jquery.min.js"></script>
     <!-- jQuery UI 1.11.4 -->
@@ -229,14 +284,12 @@
         function updateChatBadge(count) {
             const badge = document.getElementById("chat-badge");
             const badgeSidebar = document.getElementById("chat-badge-sidebar");
-            if (count > 0) {
-                badge.textContent = count;
-                badge.style.display = "";
-                if (badgeSidebar) { badgeSidebar.textContent = count; badgeSidebar.style.display = ""; }
-            } else {
-                badge.style.display = "none";
-                if (badgeSidebar) badgeSidebar.style.display = "none";
-            }
+            const badgeFab = document.getElementById("chat-badge-fab");
+            [badge, badgeSidebar, badgeFab].forEach(function (b) {
+                if (!b) return;
+                b.textContent = count;
+                b.style.display = count > 0 ? "" : "none";
+            });
         }
 
         window.chatHubConn = new signalR.HubConnectionBuilder()
@@ -255,6 +308,116 @@
 
         fetch("/Chat/UnreadCount").then(r => r.json()).then(updateChatBadge);
         window.chatHubConn.start().catch(console.error);
+    </script>
+
+    <!-- Mobile message popup -->
+    <script>
+        (function () {
+            var fab = document.getElementById('chatFab');
+            var popup = $('#chatPopup');
+            var box = document.getElementById('chatPopupBox');
+            var input = document.getElementById('chatPopupInput');
+            var sendBtn = document.getElementById('chatPopupSend');
+            var errorEl = document.getElementById('chatPopupError');
+            var myId = null;
+            var isOpen = false;
+
+            function bubble(m) {
+                var mine = m.senderId === myId;
+                var row = document.createElement('div');
+                row.className = 'd-flex mb-2 ' + (mine ? 'justify-content-end' : 'justify-content-start');
+
+                var b = document.createElement('div');
+                b.className = 'p-2 rounded ' + (mine ? 'bg-primary text-white' : 'bg-light');
+                b.style.maxWidth = '80%';
+
+                if (m.message) {
+                    var body = document.createElement('div');
+                    body.style.whiteSpace = 'pre-wrap';
+                    body.style.wordBreak = 'break-word';
+                    body.textContent = m.message;
+                    b.appendChild(body);
+                }
+                if (m.imagePath) {
+                    var link = document.createElement('a');
+                    link.href = m.imagePath;
+                    link.target = '_blank';
+                    var img = document.createElement('img');
+                    img.src = m.imagePath;
+                    img.className = 'img-fluid rounded';
+                    img.style.maxHeight = '150px';
+                    link.appendChild(img);
+                    b.appendChild(link);
+                }
+
+                var time = document.createElement('small');
+                time.className = 'd-block text-right ' + (mine ? 'text-white-50' : 'text-muted');
+                time.style.fontSize = '11px';
+                var d = new Date(m.sentAt);
+                time.textContent = isNaN(d) ? '' : d.toLocaleString([], { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+                b.appendChild(time);
+
+                row.appendChild(b);
+                return row;
+            }
+
+            function load() {
+                return fetch('/Chat/Recent')
+                    .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+                    .then(function (data) {
+                        myId = data.userId;
+                        box.innerHTML = '';
+                        if (!data.adminId) {
+                            box.innerHTML = '<p class="text-center text-muted my-4">Messaging is unavailable right now.</p>';
+                            input.disabled = sendBtn.disabled = true;
+                            return;
+                        }
+                        if (!data.messages.length) {
+                            box.innerHTML = '<p class="text-center text-muted my-4">No messages yet. Send us a message below.</p>';
+                        }
+                        data.messages.forEach(function (m) { box.appendChild(bubble(m)); });
+                        box.scrollTop = box.scrollHeight;
+                        updateChatBadge(0);
+                    })
+                    .catch(function () {
+                        box.innerHTML = '<p class="text-center text-muted my-4">Could not load messages.</p>';
+                    });
+            }
+
+            fab.addEventListener('click', function () { popup.modal('show'); });
+            popup.on('show.bs.modal', function () { isOpen = true; load(); });
+            popup.on('shown.bs.modal', function () { input.focus(); });
+            popup.on('hidden.bs.modal', function () { isOpen = false; });
+
+            // A reply arriving while the popup is open
+            window.chatHubConn.on('ReceiveMessage', function () { if (isOpen) load(); });
+
+            function send() {
+                var text = (input.value || '').trim();
+                if (!text) return;
+
+                sendBtn.disabled = true;
+                errorEl.style.display = 'none';
+
+                var token = popup[0].querySelector('input[name="__RequestVerificationToken"]').value;
+                var form = new FormData();
+                form.append('message', text);
+
+                fetch('/Chat/SendToAdmin', { method: 'POST', headers: { 'RequestVerificationToken': token }, body: form })
+                    .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+                    .then(function () { input.value = ''; return load(); })
+                    .catch(function () {
+                        errorEl.textContent = 'Could not send. Please check your connection and try again.';
+                        errorEl.style.display = '';
+                    })
+                    .finally(function () { sendBtn.disabled = false; input.focus(); });
+            }
+
+            sendBtn.addEventListener('click', send);
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); send(); }
+            });
+        })();
     </script>
 
     @await RenderSectionAsync("Scripts", required: false)

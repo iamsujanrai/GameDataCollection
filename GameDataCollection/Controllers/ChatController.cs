@@ -148,6 +148,43 @@ namespace GameDataCollection.Controllers
             return Json(payload);
         }
 
+        // ── Recent messages with the admin (JSON, for the mobile popup) ───
+        [HttpGet]
+        public async Task<IActionResult> Recent()
+        {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
+            var admins = await _userManager.GetUsersInRoleAsync("Admin");
+            var adminId = admins.FirstOrDefault()?.Id;
+            if (adminId == null)
+                return Json(new { userId, adminId = (string?)null, messages = Array.Empty<object>() });
+
+            var recent = await _db.ChatMessages
+                .Where(m => (m.SenderId == userId && m.ReceiverId == adminId) ||
+                            (m.SenderId == adminId && m.ReceiverId == userId))
+                .OrderByDescending(m => m.SentAt)
+                .Take(30)
+                .ToListAsync();
+            recent.Reverse();   // oldest first, newest at the bottom
+
+            // Opening the popup reads the admin's messages
+            var unread = recent.Where(m => m.SenderId == adminId && !m.IsRead).ToList();
+            foreach (var msg in unread) msg.IsRead = true;
+            if (unread.Count > 0) await _db.SaveChangesAsync();
+
+            return Json(new
+            {
+                userId,
+                adminId,
+                messages = recent.Select(m => new
+                {
+                    senderId = m.SenderId,
+                    message = m.Message,
+                    imagePath = m.ImagePath,
+                    sentAt = DateTime.SpecifyKind(m.SentAt, DateTimeKind.Utc)
+                })
+            });
+        }
+
         // ── Unread count (JSON) ───────────────────────────────────────────
         [HttpGet]
         public async Task<IActionResult> UnreadCount()
