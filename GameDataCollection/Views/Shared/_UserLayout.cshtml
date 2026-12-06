@@ -183,7 +183,7 @@
     </div>
     <!-- ./wrapper -->
 
-    <!-- Pinned message button (phones only) — stays put while the page scrolls and opens a chat popup -->
+    <!-- Pinned message button — stays put while the page scrolls and opens a chat popup -->
     <style>
         #chatFab {
             position: fixed;
@@ -202,7 +202,7 @@
         #chatFab .badge { position: absolute; top: -2px; right: -2px; }
         #chatPopupBox { height: 50vh; max-height: 360px; overflow-y: auto; }
     </style>
-    <button id="chatFab" type="button" class="btn btn-warning d-md-none" aria-label="Messages" title="Messages">
+    <button id="chatFab" type="button" class="btn btn-warning" aria-label="Messages" title="Messages">
         <i class="fas fa-comments"></i>
         <span id="chat-badge-fab" class="badge badge-danger" style="display:none;">0</span>
     </button>
@@ -310,7 +310,7 @@
         window.chatHubConn.start().catch(console.error);
     </script>
 
-    <!-- Mobile message popup -->
+    <!-- Message popup -->
     <script>
         (function () {
             var fab = document.getElementById('chatFab');
