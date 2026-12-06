@@ -42,6 +42,7 @@
                 </li>
             </ul>
 
+            @* Messages icon hidden. Remove the Razor comment to show it again.
             <!-- Chat notification -->
             <ul class="navbar-nav ml-auto mr-2">
                 <li class="nav-item">
@@ -51,6 +52,8 @@
                     </a>
                 </li>
             </ul>
+            *@
+            <ul class="navbar-nav ml-auto mr-2"></ul>
 
             <!-- SEARCH FORM -->
             <form class="form-inline ml-3">
@@ -197,6 +200,7 @@
                                 </p>
                             </a>
                         </li>
+                        @* Messages and Bulk Message hidden. Remove the Razor comment to show them again.
                         <li class="nav-item">
                             <a href="/Chat/AdminChat" class="nav-link">
                                 <i class="nav-icon fas fa-comments"></i>
@@ -212,6 +216,7 @@
                                 <p>Bulk Message</p>
                             </a>
                         </li>
+                        *@
                         <li class="nav-item">
                             <form method="post" asp-controller="Login" asp-action="Logout" style="margin:0">
                                 @Html.AntiForgeryToken()
@@ -323,14 +328,11 @@
         function updateChatBadge(count) {
             const badge = document.getElementById("chat-badge");
             const badgeSidebar = document.getElementById("chat-badge-sidebar");
-            if (count > 0) {
-                badge.textContent = count;
-                badge.style.display = "";
-                if (badgeSidebar) { badgeSidebar.textContent = count; badgeSidebar.style.display = ""; }
-            } else {
-                badge.style.display = "none";
-                if (badgeSidebar) badgeSidebar.style.display = "none";
-            }
+            [badge, badgeSidebar].forEach(function (b) {
+                if (!b) return;
+                b.textContent = count;
+                b.style.display = count > 0 ? "" : "none";
+            });
         }
 
         window.chatHubConn = new signalR.HubConnectionBuilder()
