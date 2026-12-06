@@ -65,16 +65,21 @@ namespace GameDataCollection.Controllers
         {
             var adminId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
 
-            // Users who have ever messaged admin (or admin messaged them)
-            var chattedUserIds = await _db.ChatMessages
+            // Users who have ever messaged admin (or admin messaged them), with their latest message time
+            var lastMessageAt = await _db.ChatMessages
                 .Where(m => m.SenderId == adminId || m.ReceiverId == adminId)
-                .Select(m => m.SenderId == adminId ? m.ReceiverId : m.SenderId)
-                .Distinct()
-                .ToListAsync();
+                .Select(m => new { OtherId = m.SenderId == adminId ? m.ReceiverId : m.SenderId, m.SentAt })
+                .GroupBy(x => x.OtherId)
+                .Select(g => new { UserId = g.Key, Last = g.Max(x => x.SentAt) })
+                .ToDictionaryAsync(x => x.UserId, x => x.Last);
+            var chattedUserIds = lastMessageAt.Keys.ToList();
 
-            var chattedUsers = await _userManager.Users
+            // Most recent conversation on top
+            var chattedUsers = (await _userManager.Users
                 .Where(u => chattedUserIds.Contains(u.Id) && u.Id != adminId)
-                .ToListAsync();
+                .ToListAsync())
+                .OrderByDescending(u => lastMessageAt[u.Id])
+                .ToList();
 
             // Unread counts per user for admin
             var unreadByUser = await _db.ChatMessages
@@ -146,6 +151,7 @@ namespace GameDataCollection.Controllers
             {
                 id = chatMessage.Id,
                 senderId = userId,
+                receiverId = adminId,
                 message = chatMessage.Message,
                 imagePath = chatMessage.ImagePath,
                 sentAt = chatMessage.SentAt.ToString("hh:mm tt")

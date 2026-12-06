@@ -40,6 +40,7 @@ namespace GameDataCollection.Hubs
             {
                 id = chatMessage.Id,
                 senderId,
+                receiverId,
                 message,
                 imagePath = (string?)null,
                 sentAt = chatMessage.SentAt.ToString("hh:mm tt")
@@ -71,6 +72,7 @@ namespace GameDataCollection.Hubs
             {
                 id = chatMessage.Id,
                 senderId,
+                receiverId,
                 message = (string?)null,
                 imagePath,
                 sentAt = chatMessage.SentAt.ToString("hh:mm tt")

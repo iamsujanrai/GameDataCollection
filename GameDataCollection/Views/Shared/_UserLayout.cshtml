@@ -183,7 +183,7 @@
     </div>
     <!-- ./wrapper -->
 
-    <!-- Pinned message button — stays put while the page scrolls and opens a chat popup -->
+    <!-- Pinned message button — stays put while the page scrolls and opens the messages page -->
     <style>
         #chatFab {
             position: fixed;
@@ -200,51 +200,11 @@
             line-height: 1;
         }
         #chatFab .badge { position: absolute; top: -2px; right: -2px; }
-        #chatPopupBox { height: 50vh; max-height: 360px; overflow-y: auto; }
     </style>
-    <button id="chatFab" type="button" class="btn btn-warning" aria-label="Messages" title="Messages">
+    <a id="chatFab" href="/Chat/Index" class="btn btn-warning d-flex align-items-center justify-content-center" aria-label="Messages" title="Messages">
         <i class="fas fa-comments"></i>
         <span id="chat-badge-fab" class="badge badge-danger" style="display:none;">0</span>
-    </button>
-
-    <div class="modal fade" id="chatPopup" tabindex="-1" role="dialog" aria-labelledby="chatPopupTitle" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" role="document">
-            <div class="modal-content">
-                <div class="modal-header py-2 align-items-center">
-                    <h5 class="modal-title" id="chatPopupTitle"><i class="fas fa-comments mr-2"></i>Messages</h5>
-                    <a href="/Chat/Index" class="btn btn-sm btn-light ml-auto mr-2" title="Open full screen" aria-label="Open full screen">
-                        <i class="fas fa-expand"></i>
-                    </a>
-                    <button type="button" class="close m-0 p-1" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                </div>
-                <div class="modal-body p-2">
-                    <div id="chatPushBar" style="display:none;"></div>
-                    <div id="chatPopupBox"></div>
-                </div>
-                <div class="modal-footer p-2 d-block">
-                    @Html.AntiForgeryToken()
-                    <div id="chatPopupPreview" class="mb-2" style="display:none;position:relative;width:max-content;">
-                        <img src="" alt="Image to send" class="rounded border" style="max-height:90px;max-width:160px;" />
-                        <button type="button" id="chatPopupPreviewCancel" class="btn btn-sm btn-dark rounded-circle"
-                                style="position:absolute;top:-8px;right:-8px;width:24px;height:24px;padding:0;line-height:1;"
-                                aria-label="Remove image">&times;</button>
-                    </div>
-                    <div class="d-flex">
-                        <label class="btn btn-light mb-0 mr-2" title="Send a photo" aria-label="Send a photo">
-                            <i class="fas fa-image"></i>
-                            <input id="chatPopupFile" type="file" accept="image/*" style="display:none;" />
-                        </label>
-                        <input id="chatPopupInput" type="text" class="form-control mr-2"
-                               placeholder="Type your message..." autocomplete="off" maxlength="1000" />
-                        <button id="chatPopupSend" type="button" class="btn btn-primary" aria-label="Send">
-                            <i class="fas fa-paper-plane"></i>
-                        </button>
-                    </div>
-                    <small id="chatPopupError" class="text-danger" style="display:none;"></small>
-                </div>
-            </div>
-        </div>
-    </div>
+    </a>
 
     <!-- jQuery -->
     <script src="~/plugins/jquery/jquery.min.js"></script>
@@ -322,151 +282,6 @@
 
         fetch("/Chat/UnreadCount").then(r => r.json()).then(updateChatBadge);
         window.chatHubConn.start().catch(console.error);
-    </script>
-
-    <!-- Message popup -->
-    <script src="~/js/chat-push.js" asp-append-version="true"></script>
-    <script>
-        (function () {
-            var fab = document.getElementById('chatFab');
-            var popup = $('#chatPopup');
-            var box = document.getElementById('chatPopupBox');
-            var input = document.getElementById('chatPopupInput');
-            var sendBtn = document.getElementById('chatPopupSend');
-            var errorEl = document.getElementById('chatPopupError');
-            var myId = null;
-            var isOpen = false;
-
-            function bubble(m) {
-                var mine = m.senderId === myId;
-                var row = document.createElement('div');
-                row.className = 'd-flex mb-2 ' + (mine ? 'justify-content-end' : 'justify-content-start');
-
-                var b = document.createElement('div');
-                b.className = 'p-2 rounded ' + (mine ? 'bg-primary text-white' : 'bg-light');
-                b.style.maxWidth = '80%';
-
-                if (m.message) {
-                    var body = document.createElement('div');
-                    body.style.whiteSpace = 'pre-wrap';
-                    body.style.wordBreak = 'break-word';
-                    body.textContent = m.message;
-                    b.appendChild(body);
-                }
-                if (m.imagePath) {
-                    var link = document.createElement('a');
-                    link.href = m.imagePath;
-                    link.target = '_blank';
-                    var img = document.createElement('img');
-                    img.src = m.imagePath;
-                    img.className = 'img-fluid rounded';
-                    img.style.maxHeight = '150px';
-                    link.appendChild(img);
-                    b.appendChild(link);
-                }
-
-                var time = document.createElement('small');
-                time.className = 'd-block text-right ' + (mine ? 'text-white-50' : 'text-muted');
-                time.style.fontSize = '11px';
-                var d = new Date(m.sentAt);
-                time.textContent = isNaN(d) ? '' : d.toLocaleString([], { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-                b.appendChild(time);
-
-                row.appendChild(b);
-                return row;
-            }
-
-            function load() {
-                return fetch('/Chat/Recent')
-                    .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
-                    .then(function (data) {
-                        myId = data.userId;
-                        box.innerHTML = '';
-                        if (!data.adminId) {
-                            box.innerHTML = '<p class="text-center text-muted my-4">Messaging is unavailable right now.</p>';
-                            input.disabled = sendBtn.disabled = true;
-                            return;
-                        }
-                        if (!data.messages.length) {
-                            box.innerHTML = '<p class="text-center text-muted my-4">No messages yet. Send us a message below.</p>';
-                        }
-                        data.messages.forEach(function (m) { box.appendChild(bubble(m)); });
-                        box.scrollTop = box.scrollHeight;
-                        updateChatBadge(0);
-                    })
-                    .catch(function () {
-                        box.innerHTML = '<p class="text-center text-muted my-4">Could not load messages.</p>';
-                    });
-            }
-
-            fab.addEventListener('click', function () { popup.modal('show'); });
-            popup.on('show.bs.modal', function () { isOpen = true; load(); });
-            popup.on('shown.bs.modal', function () { input.focus(); });
-            popup.on('hidden.bs.modal', function () { isOpen = false; });
-
-            // "Turn on notifications" bar, and keep an allowed browser subscribed
-            if (window.ChatPush) ChatPush.mount(document.getElementById('chatPushBar'));
-
-            // A reply arriving while the popup is open
-            window.chatHubConn.on('ReceiveMessage', function () { if (isOpen) load(); });
-
-            // ── Photo: upload on pick, send with or without text ──
-            var fileInput = document.getElementById('chatPopupFile');
-            var preview = document.getElementById('chatPopupPreview');
-            var previewImg = preview.querySelector('img');
-            var pendingImage = null;
-
-            function showError(text) { errorEl.textContent = text; errorEl.style.display = ''; }
-            function clearImage() { pendingImage = null; preview.style.display = 'none'; previewImg.src = ''; }
-
-            fileInput.addEventListener('change', function () {
-                var file = this.files[0];
-                this.value = '';
-                if (!file) return;
-                errorEl.style.display = 'none';
-                sendBtn.disabled = true;
-
-                var form = new FormData();
-                form.append('file', file);
-                fetch('/Chat/UploadImage', { method: 'POST', body: form })
-                    .then(function (r) {
-                        if (!r.ok) return r.text().then(function (t) { throw new Error(t || 'Upload failed.'); });
-                        return r.json();
-                    })
-                    .then(function (data) {
-                        pendingImage = data.path;
-                        previewImg.src = data.path;
-                        preview.style.display = '';
-                    })
-                    .catch(function (e) { showError(e.message || 'Could not upload the photo.'); })
-                    .finally(function () { sendBtn.disabled = false; });
-            });
-            document.getElementById('chatPopupPreviewCancel').addEventListener('click', clearImage);
-
-            function send() {
-                var text = (input.value || '').trim();
-                if (!text && !pendingImage) return;
-
-                sendBtn.disabled = true;
-                errorEl.style.display = 'none';
-
-                var token = popup[0].querySelector('input[name="__RequestVerificationToken"]').value;
-                var form = new FormData();
-                if (text) form.append('message', text);
-                if (pendingImage) form.append('imagePath', pendingImage);
-
-                fetch('/Chat/SendToAdmin', { method: 'POST', headers: { 'RequestVerificationToken': token }, body: form })
-                    .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
-                    .then(function () { input.value = ''; clearImage(); return load(); })
-                    .catch(function () { showError('Could not send. Please check your connection and try again.'); })
-                    .finally(function () { sendBtn.disabled = false; input.focus(); });
-            }
-
-            sendBtn.addEventListener('click', send);
-            input.addEventListener('keydown', function (e) {
-                if (e.key === 'Enter') { e.preventDefault(); send(); }
-            });
-        })();
     </script>
 
     @await RenderSectionAsync("Scripts", required: false)

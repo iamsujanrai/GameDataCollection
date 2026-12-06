@@ -16,26 +16,23 @@
                 <h3 class="card-title">Conversations</h3>
             </div>
             <div class="card-body p-0">
-                <ul class="nav flex-column">
+                <ul class="nav flex-column" id="conversation-list">
                     @foreach (var u in chattedUsers)
                     {
                         bool isActive = u.Id == selectedUserId;
                         int unread = unreadByUser.TryGetValue(u.Id, out var cnt) ? cnt : 0;
-                        <li class="nav-item">
+                        <li class="nav-item" data-user-id="@u.Id">
                             <a href="@Url.Action("AdminChat", "Chat", new { userId = u.Id })"
                                class="nav-link @(isActive ? "active bg-success text-white" : "")">
                                 <i class="fas fa-user mr-1"></i>
                                 @(u.FullName ?? u.Email)
-                                @if (unread > 0)
-                                {
-                                    <span class="badge badge-danger float-right">@unread</span>
-                                }
+                                <span class="badge badge-danger float-right js-unread" style="@(unread > 0 ? "" : "display:none;")">@unread</span>
                             </a>
                         </li>
                     }
                     @if (!chattedUsers.Any())
                     {
-                        <li class="nav-item px-3 py-2 text-muted small">No conversations yet.</li>
+                        <li class="nav-item px-3 py-2 text-muted small" id="no-conversations">No conversations yet.</li>
                     }
                 </ul>
             </div>
@@ -142,6 +139,55 @@
 </div>
 
 @section scripts {
+<script>
+// Move a conversation to the top of the list when a message comes in or goes out
+(function () {
+    const adminId = "@adminId";
+    const selectedUserId = "@(selectedUserId ?? "")";
+    const list = document.getElementById("conversation-list");
+    const names = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(allUsers.ToDictionary(u => u.Id, u => u.FullName ?? u.Email)));
+    if (!list || !window.chatHubConn) return;
+
+    function findRow(userId) {
+        return Array.from(list.children).find(li => li.dataset.userId === userId) || null;
+    }
+
+    function newRow(userId) {
+        const li = document.createElement("li");
+        li.className = "nav-item";
+        li.dataset.userId = userId;
+        const a = document.createElement("a");
+        a.href = "@Url.Action("AdminChat", "Chat")?userId=" + encodeURIComponent(userId);
+        a.className = "nav-link";
+        a.innerHTML = '<i class="fas fa-user mr-1"></i>';
+        a.appendChild(document.createTextNode(names[userId] || "User"));
+        const badge = document.createElement("span");
+        badge.className = "badge badge-danger float-right js-unread";
+        badge.style.display = "none";
+        badge.textContent = "0";
+        a.appendChild(badge);
+        li.appendChild(a);
+        const empty = document.getElementById("no-conversations");
+        if (empty) empty.remove();
+        return li;
+    }
+
+    window.chatHubConn.on("ReceiveMessage", function (msg) {
+        const otherId = msg.senderId === adminId ? msg.receiverId : msg.senderId;
+        if (!otherId) return;
+
+        const row = findRow(otherId) || newRow(otherId);
+        list.prepend(row);
+
+        // Count it as unread unless that conversation is open
+        if (msg.senderId !== adminId && otherId !== selectedUserId) {
+            const badge = row.querySelector(".js-unread");
+            badge.textContent = (parseInt(badge.textContent, 10) || 0) + 1;
+            badge.style.display = "";
+        }
+    });
+})();
+</script>
 @if (selectedUserId != null)
 {
 <script>
