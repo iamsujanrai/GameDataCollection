@@ -210,16 +210,30 @@
     <div class="modal fade" id="chatPopup" tabindex="-1" role="dialog" aria-labelledby="chatPopupTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" role="document">
             <div class="modal-content">
-                <div class="modal-header py-2">
+                <div class="modal-header py-2 align-items-center">
                     <h5 class="modal-title" id="chatPopupTitle"><i class="fas fa-comments mr-2"></i>Messages</h5>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                    <a href="/Chat/Index" class="btn btn-sm btn-light ml-auto mr-2" title="Open full screen" aria-label="Open full screen">
+                        <i class="fas fa-expand"></i>
+                    </a>
+                    <button type="button" class="close m-0 p-1" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
                 </div>
                 <div class="modal-body p-2">
+                    <div id="chatPushBar" style="display:none;"></div>
                     <div id="chatPopupBox"></div>
                 </div>
                 <div class="modal-footer p-2 d-block">
                     @Html.AntiForgeryToken()
+                    <div id="chatPopupPreview" class="mb-2" style="display:none;position:relative;width:max-content;">
+                        <img src="" alt="Image to send" class="rounded border" style="max-height:90px;max-width:160px;" />
+                        <button type="button" id="chatPopupPreviewCancel" class="btn btn-sm btn-dark rounded-circle"
+                                style="position:absolute;top:-8px;right:-8px;width:24px;height:24px;padding:0;line-height:1;"
+                                aria-label="Remove image">&times;</button>
+                    </div>
                     <div class="d-flex">
+                        <label class="btn btn-light mb-0 mr-2" title="Send a photo" aria-label="Send a photo">
+                            <i class="fas fa-image"></i>
+                            <input id="chatPopupFile" type="file" accept="image/*" style="display:none;" />
+                        </label>
                         <input id="chatPopupInput" type="text" class="form-control mr-2"
                                placeholder="Type your message..." autocomplete="off" maxlength="1000" />
                         <button id="chatPopupSend" type="button" class="btn btn-primary" aria-label="Send">
@@ -311,6 +325,7 @@
     </script>
 
     <!-- Message popup -->
+    <script src="~/js/chat-push.js" asp-append-version="true"></script>
     <script>
         (function () {
             var fab = document.getElementById('chatFab');
@@ -389,27 +404,61 @@
             popup.on('shown.bs.modal', function () { input.focus(); });
             popup.on('hidden.bs.modal', function () { isOpen = false; });
 
+            // "Turn on notifications" bar, and keep an allowed browser subscribed
+            if (window.ChatPush) ChatPush.mount(document.getElementById('chatPushBar'));
+
             // A reply arriving while the popup is open
             window.chatHubConn.on('ReceiveMessage', function () { if (isOpen) load(); });
 
+            // ── Photo: upload on pick, send with or without text ──
+            var fileInput = document.getElementById('chatPopupFile');
+            var preview = document.getElementById('chatPopupPreview');
+            var previewImg = preview.querySelector('img');
+            var pendingImage = null;
+
+            function showError(text) { errorEl.textContent = text; errorEl.style.display = ''; }
+            function clearImage() { pendingImage = null; preview.style.display = 'none'; previewImg.src = ''; }
+
+            fileInput.addEventListener('change', function () {
+                var file = this.files[0];
+                this.value = '';
+                if (!file) return;
+                errorEl.style.display = 'none';
+                sendBtn.disabled = true;
+
+                var form = new FormData();
+                form.append('file', file);
+                fetch('/Chat/UploadImage', { method: 'POST', body: form })
+                    .then(function (r) {
+                        if (!r.ok) return r.text().then(function (t) { throw new Error(t || 'Upload failed.'); });
+                        return r.json();
+                    })
+                    .then(function (data) {
+                        pendingImage = data.path;
+                        previewImg.src = data.path;
+                        preview.style.display = '';
+                    })
+                    .catch(function (e) { showError(e.message || 'Could not upload the photo.'); })
+                    .finally(function () { sendBtn.disabled = false; });
+            });
+            document.getElementById('chatPopupPreviewCancel').addEventListener('click', clearImage);
+
             function send() {
                 var text = (input.value || '').trim();
-                if (!text) return;
+                if (!text && !pendingImage) return;
 
                 sendBtn.disabled = true;
                 errorEl.style.display = 'none';
 
                 var token = popup[0].querySelector('input[name="__RequestVerificationToken"]').value;
                 var form = new FormData();
-                form.append('message', text);
+                if (text) form.append('message', text);
+                if (pendingImage) form.append('imagePath', pendingImage);
 
                 fetch('/Chat/SendToAdmin', { method: 'POST', headers: { 'RequestVerificationToken': token }, body: form })
                     .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
-                    .then(function () { input.value = ''; return load(); })
-                    .catch(function () {
-                        errorEl.textContent = 'Could not send. Please check your connection and try again.';
-                        errorEl.style.display = '';
-                    })
+                    .then(function () { input.value = ''; clearImage(); return load(); })
+                    .catch(function () { showError('Could not send. Please check your connection and try again.'); })
                     .finally(function () { sendBtn.disabled = false; input.focus(); });
             }
 

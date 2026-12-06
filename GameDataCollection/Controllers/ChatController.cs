@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using GameDataCollection.Hubs;
+using GameDataCollection.Services;
+using System.Text.RegularExpressions;
 
 namespace GameDataCollection.Controllers
 {
@@ -18,13 +20,19 @@ namespace GameDataCollection.Controllers
         private readonly UserManager<User> _userManager;
         private readonly IWebHostEnvironment _env;
         private readonly IHubContext<ChatHub> _hub;
+        private readonly PushNotifier _push;
 
-        public ChatController(UserDbContext db, UserManager<User> userManager, IWebHostEnvironment env, IHubContext<ChatHub> hub)
+        // Paths UploadImage hands out; anything else is refused as a message image
+        private static readonly Regex ChatImagePath =
+            new(@"^/uploads/chat/[0-9a-fA-F-]{36}\.(jpg|jpeg|png|gif|webp)$", RegexOptions.Compiled);
+
+        public ChatController(UserDbContext db, UserManager<User> userManager, IWebHostEnvironment env, IHubContext<ChatHub> hub, PushNotifier push)
         {
             _db = db;
             _userManager = userManager;
             _env = env;
             _hub = hub;
+            _push = push;
         }
 
         // ── User chat with admin ──────────────────────────────────────────
@@ -104,13 +112,16 @@ namespace GameDataCollection.Controllers
             return View("~/Views/Admin/Chat.cshtml", messages);
         }
 
-        // ── Send to admin (used by the dashboard message card) ────────────
-        // A plain POST, so it still works when the live connection can't be made
+        // ── Send to admin (used by the message popup) ─────────────────────
+        // A plain POST, so it still works when the live connection can't be made.
+        // Text, an image from UploadImage, or both.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SendToAdmin(string message)
+        public async Task<IActionResult> SendToAdmin(string? message, string? imagePath)
         {
-            if (string.IsNullOrWhiteSpace(message))
+            if (!string.IsNullOrEmpty(imagePath) && !ChatImagePath.IsMatch(imagePath))
+                return BadRequest(new { error = "Invalid image." });
+            if (string.IsNullOrWhiteSpace(message) && string.IsNullOrEmpty(imagePath))
                 return BadRequest(new { error = "Message cannot be empty." });
 
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
@@ -123,7 +134,8 @@ namespace GameDataCollection.Controllers
             {
                 SenderId = userId,
                 ReceiverId = adminId,
-                Message = message.Trim(),
+                Message = string.IsNullOrWhiteSpace(message) ? null : message.Trim(),
+                ImagePath = string.IsNullOrEmpty(imagePath) ? null : imagePath,
                 SentAt = DateTime.UtcNow,
                 IsRead = false
             };
@@ -135,7 +147,7 @@ namespace GameDataCollection.Controllers
                 id = chatMessage.Id,
                 senderId = userId,
                 message = chatMessage.Message,
-                imagePath = (string?)null,
+                imagePath = chatMessage.ImagePath,
                 sentAt = chatMessage.SentAt.ToString("hh:mm tt")
             };
 
@@ -183,6 +195,69 @@ namespace GameDataCollection.Controllers
                     sentAt = DateTime.SpecifyKind(m.SentAt, DateTimeKind.Utc)
                 })
             });
+        }
+
+        // ── Push notifications ────────────────────────────────────────────
+        [HttpGet]
+        public IActionResult PushKey() => Json(new { publicKey = _push.PublicKey });
+
+        public class PushSubscriptionDto
+        {
+            public string? Endpoint { get; set; }
+            public PushKeysDto? Keys { get; set; }
+        }
+        public class PushKeysDto
+        {
+            public string? P256dh { get; set; }
+            public string? Auth { get; set; }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> PushSubscribe([FromBody] PushSubscriptionDto dto)
+        {
+            if (dto?.Endpoint == null || dto.Keys?.P256dh == null || dto.Keys.Auth == null
+                || !dto.Endpoint.StartsWith("https://") || dto.Endpoint.Length > 2048
+                || dto.Keys.P256dh.Length > 256 || dto.Keys.Auth.Length > 256)
+                return BadRequest(new { error = "Invalid subscription." });
+
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
+
+            // One row per browser; a browser that changes account follows the new user
+            var existing = await _db.PushSubscriptions.FirstOrDefaultAsync(s => s.Endpoint == dto.Endpoint);
+            if (existing == null)
+            {
+                _db.PushSubscriptions.Add(new UserPushSubscription
+                {
+                    UserId = userId,
+                    Endpoint = dto.Endpoint,
+                    P256dh = dto.Keys.P256dh,
+                    Auth = dto.Keys.Auth
+                });
+            }
+            else
+            {
+                existing.UserId = userId;
+                existing.P256dh = dto.Keys.P256dh;
+                existing.Auth = dto.Keys.Auth;
+            }
+            await _db.SaveChangesAsync();
+            return Ok();
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> PushUnsubscribe([FromBody] PushSubscriptionDto dto)
+        {
+            if (dto?.Endpoint == null) return BadRequest();
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
+            var rows = await _db.PushSubscriptions.Where(s => s.Endpoint == dto.Endpoint && s.UserId == userId).ToListAsync();
+            if (rows.Count > 0)
+            {
+                _db.PushSubscriptions.RemoveRange(rows);
+                await _db.SaveChangesAsync();
+            }
+            return Ok();
         }
 
         // ── Unread count (JSON) ───────────────────────────────────────────
@@ -270,6 +345,8 @@ namespace GameDataCollection.Controllers
                 foreach (var mail in mails)
                     EmailSender.EmailSend(mail.To, "New message from Aliyah Gaming", mail.Body);
             });
+
+            _push.QueueToUsers(userIds, "New message from Aliyah Gaming", message, "/Chat/Index");
 
             TempData["Success"] = $"Message sent to {userIds.Count} user(s), and emailed to {mails.Count}.";
             return RedirectToAction(nameof(BulkMessage));

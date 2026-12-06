@@ -36,5 +36,6 @@ namespace GameDataCollection.DbContext
         public DbSet<SpinPrize> SpinPrizes { get; set; }
         public DbSet<UserSpinGrant> UserSpinGrants { get; set; }
         public DbSet<ChatMessage> ChatMessages { get; set; }
+        public DbSet<UserPushSubscription> PushSubscriptions { get; set; }
     }
 }

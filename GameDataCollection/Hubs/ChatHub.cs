@@ -1,6 +1,7 @@
 using GameDataCollection.DbContext;
 using GameDataCollection.Extension;
 using GameDataCollection.Models;
+using GameDataCollection.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +13,12 @@ namespace GameDataCollection.Hubs
     public class ChatHub : Hub
     {
         private readonly UserDbContext _db;
+        private readonly PushNotifier _push;
 
-        public ChatHub(UserDbContext db)
+        public ChatHub(UserDbContext db, PushNotifier push)
         {
             _db = db;
+            _push = push;
         }
 
         public async Task SendMessage(string receiverId, string message)
@@ -90,7 +93,7 @@ namespace GameDataCollection.Hubs
             if (messages.Count > 0) await _db.SaveChangesAsync();
         }
 
-        // A message from the admin goes to the user's registered email;
+        // A message from the admin goes to the user's registered email and phone;
         // a message from a user is copied to the notification address.
         private async Task NotifyByEmail(ChatMessage chatMessage)
         {
@@ -98,6 +101,8 @@ namespace GameDataCollection.Hubs
             {
                 var receiver = await _db.Users.FindAsync(chatMessage.ReceiverId);
                 ChatMailer.QueueAdminMessageToUser(chatMessage, receiver, BaseUrl());
+                _push.QueueToUsers(new[] { chatMessage.ReceiverId }, "New message from Aliyah Gaming",
+                    string.IsNullOrWhiteSpace(chatMessage.Message) ? "📷 Photo" : chatMessage.Message, "/Chat/Index");
                 return;
             }
 

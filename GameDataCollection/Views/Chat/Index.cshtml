@@ -223,6 +223,10 @@
     <button id="install-btn" title="Install app"><i class="fas fa-download"></i> Install</button>
 </div>
 
+<!-- Turn on phone notifications -->
+@Html.AntiForgeryToken()
+<div id="chat-push-bar" style="display:none;padding:8px 10px 0;flex-shrink:0;"></div>
+
 <!-- Image preview (above input) -->
 <div id="image-preview-wrap">
     <img id="image-preview" src="" alt="preview" />
@@ -411,5 +415,7 @@
     });
 })();
 </script>
+<script src="~/js/chat-push.js" asp-append-version="true"></script>
+<script>ChatPush.mount(document.getElementById("chat-push-bar"));</script>
 </body>
 </html>

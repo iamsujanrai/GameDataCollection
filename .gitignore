@@ -258,3 +258,6 @@ publish-output/
 
 # Files uploaded by users — these live on the server, not in git
 **/wwwroot/uploads/
+
+# Generated web-push keys
+GameDataCollection/App_Data/

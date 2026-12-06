@@ -35,6 +35,7 @@ builder.Services.AddScoped<IGameRecordService, GameRecordService>();
 
 builder.Services.AddHostedService<EmailScheduler>();
 builder.Services.AddSignalR();
+builder.Services.AddSingleton<PushNotifier>();
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Account/Login";
