@@ -1,297 +1,561 @@
-@model List<GameDataCollection.Models.ChatMessage>
+@model GameDataCollection.ViewModels.AdminChatViewModel
 @{
-    ViewData["Title"] = "Chat";
-    string adminId = ViewBag.AdminId;
-    string? selectedUserId = ViewBag.SelectedUserId;
-    var chattedUsers = (List<GameDataCollection.Models.User>)ViewBag.ChattedUsers;
-    var unreadByUser = (Dictionary<string, int>)ViewBag.UnreadByUser;
-    var allUsers = (List<GameDataCollection.Models.User>)ViewBag.AllUsers;
+    Layout = null;   // full-screen, Messenger-style
+    var jsonOptions = new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase };
 }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Chats - Aliya Gaming</title>
+    <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
+    <style>
+        :root {
+            --blue: #0084ff;
+            --bg: #ffffff;
+            --panel: #ffffff;
+            --hover: #f2f2f2;
+            --active: #e7f3ff;
+            --line: #e4e6eb;
+            --text: #050505;
+            --muted: #65676b;
+            --theirs: #e4e6eb;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { height: 100%; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            overflow: hidden;
+        }
+        button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+        a { color: inherit; text-decoration: none; }
 
-<div class="row">
-    <!-- User List -->
-    <div class="col-md-3">
-        <div class="card card-success">
-            <div class="card-header">
-                <h3 class="card-title">Conversations</h3>
+        .app { display: flex; height: 100vh; height: 100dvh; }
+
+        /* ── Conversation list ── */
+        .sidebar {
+            width: 360px; flex-shrink: 0;
+            border-right: 1px solid var(--line);
+            display: flex; flex-direction: column;
+            background: var(--panel);
+        }
+        .sidebar-head { padding: 12px 16px 8px; }
+        .sidebar-title { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+        .sidebar-title h1 { font-size: 24px; font-weight: 700; flex: 1; }
+        .round-btn {
+            width: 36px; height: 36px; border-radius: 50%;
+            background: #f0f2f5; display: inline-flex; align-items: center; justify-content: center;
+            font-size: 15px;
+        }
+        .round-btn:hover { background: #e4e6eb; }
+        .search {
+            display: flex; align-items: center; gap: 8px;
+            background: #f0f2f5; border-radius: 20px; padding: 8px 12px; color: var(--muted);
+        }
+        .search input { border: 0; background: transparent; outline: none; flex: 1; font-size: 15px; color: var(--text); }
+        .conv-list { flex: 1; overflow-y: auto; padding: 4px 8px 8px; }
+        .section-label { font-size: 13px; color: var(--muted); padding: 10px 8px 4px; font-weight: 600; }
+        .conv {
+            display: flex; align-items: center; gap: 12px;
+            padding: 8px; border-radius: 10px; width: 100%; text-align: left;
+        }
+        .conv:hover { background: var(--hover); }
+        .conv.active { background: var(--active); }
+        .conv .meta { flex: 1; min-width: 0; }
+        .conv .name { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .conv .preview { font-size: 13px; color: var(--muted); display: flex; gap: 4px; min-width: 0; }
+        .conv .preview .text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .conv .preview .time { flex-shrink: 0; }
+        .conv.unread .name, .conv.unread .preview { font-weight: 700; color: var(--text); }
+        .unread-dot {
+            min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+            background: var(--blue); color: #fff; font-size: 12px; font-weight: 700;
+            display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+        .empty-list { color: var(--muted); text-align: center; padding: 32px 16px; font-size: 14px; }
+
+        .avatar {
+            width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-weight: 600; font-size: 17px; text-transform: uppercase;
+        }
+        .avatar.sm { width: 40px; height: 40px; font-size: 15px; }
+
+        /* ── Chat ── */
+        .chat { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--bg); }
+        .chat-head {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 16px; border-bottom: 1px solid var(--line);
+            box-shadow: 0 1px 2px rgba(0,0,0,.04); min-height: 61px;
+        }
+        .chat-head .who { flex: 1; min-width: 0; }
+        .chat-head .who .name { font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chat-head .who .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .back-to-list { display: none; color: var(--blue); font-size: 20px; padding: 4px 8px 4px 0; }
+        .conn-status { font-size: 12px; color: var(--muted); }
+        .conn-status.bad { color: #d93025; }
+
+        .messages { flex: 1; overflow-y: auto; padding: 16px 16px 8px; display: flex; flex-direction: column; }
+        .time-sep { text-align: center; font-size: 12px; color: var(--muted); margin: 14px 0 8px; font-weight: 600; }
+        .row { display: flex; margin-top: 8px; }
+        .row.cont { margin-top: 2px; }
+        .row.mine { justify-content: flex-end; }
+        .bubble {
+            max-width: min(70%, 520px); padding: 8px 12px; border-radius: 18px;
+            font-size: 15px; line-height: 1.35; white-space: pre-wrap; word-break: break-word;
+        }
+        .row.mine .bubble { background: var(--blue); color: #fff; }
+        .row.theirs .bubble { background: var(--theirs); color: var(--text); }
+        .row.mine.cont .bubble { border-top-right-radius: 4px; }
+        .row.theirs.cont .bubble { border-top-left-radius: 4px; }
+        .bubble.photo { padding: 0; background: transparent !important; }
+        .bubble img { display: block; max-width: 260px; max-height: 300px; border-radius: 18px; cursor: zoom-in; }
+        .bubble.photo + .bubble, .bubble img + .caption { margin-top: 4px; }
+        .row .stack { display: flex; flex-direction: column; gap: 2px; max-width: min(70%, 520px); }
+        .row.mine .stack { align-items: flex-end; }
+        .row .stack .bubble { max-width: 100%; }
+
+        .placeholder {
+            flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            color: var(--muted); gap: 10px; text-align: center; padding: 24px;
+        }
+        .placeholder i { font-size: 56px; color: #bcc0c4; }
+
+        /* ── Composer ── */
+        .composer { padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+        .composer-row { display: flex; align-items: flex-end; gap: 8px; }
+        .icon-btn { color: var(--blue); font-size: 20px; width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .icon-btn:hover { background: #f0f2f5; }
+        .icon-btn:disabled { color: #bcc0c4; cursor: default; background: none; }
+        .composer textarea {
+            flex: 1; resize: none; border: 0; outline: none; background: #f0f2f5;
+            border-radius: 20px; padding: 9px 14px; font: inherit; font-size: 15px; max-height: 120px; line-height: 1.3;
+        }
+        .pending-photo { position: relative; width: max-content; margin-left: 44px; }
+        .pending-photo img { max-height: 80px; max-width: 140px; border-radius: 10px; display: block; }
+        .pending-photo button {
+            position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; border-radius: 50%;
+            background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); font-size: 14px; line-height: 1;
+        }
+        .composer-error { color: #d93025; font-size: 13px; margin-left: 44px; }
+
+        /* ── Lightbox ── */
+        .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.9); display: none; align-items: center; justify-content: center; z-index: 50; cursor: zoom-out; }
+        .lightbox.open { display: flex; }
+        .lightbox img { max-width: 94vw; max-height: 94vh; border-radius: 6px; }
+
+        /* ── Phones: list and chat take turns ── */
+        @@media (max-width: 767px) {
+            .sidebar { width: 100%; border-right: 0; }
+            .chat { display: none; }
+            .app.show-chat .sidebar { display: none; }
+            .app.show-chat .chat { display: flex; }
+            .back-to-list { display: inline-block; }
+            .bubble, .row .stack { max-width: 80%; }
+            .bubble img { max-width: 220px; }
+        }
+    </style>
+</head>
+<body>
+<div class="app" id="app">
+
+    <!-- Conversation list -->
+    <aside class="sidebar">
+        <div class="sidebar-head">
+            <div class="sidebar-title">
+                <a href="/Admin/Index" class="round-btn" title="Back to admin" aria-label="Back to admin"><i class="fas fa-arrow-left"></i></a>
+                <h1>Chats</h1>
+                <a href="@Url.Action("BulkMessage", "Chat")" class="round-btn" title="Bulk message" aria-label="Bulk message"><i class="fas fa-bullhorn"></i></a>
             </div>
-            <div class="card-body p-0">
-                <ul class="nav flex-column" id="conversation-list">
-                    @foreach (var u in chattedUsers)
-                    {
-                        bool isActive = u.Id == selectedUserId;
-                        int unread = unreadByUser.TryGetValue(u.Id, out var cnt) ? cnt : 0;
-                        <li class="nav-item" data-user-id="@u.Id">
-                            <a href="@Url.Action("AdminChat", "Chat", new { userId = u.Id })"
-                               class="nav-link @(isActive ? "active bg-success text-white" : "")">
-                                <i class="fas fa-user mr-1"></i>
-                                @(u.FullName ?? u.Email)
-                                <span class="badge badge-danger float-right js-unread" style="@(unread > 0 ? "" : "display:none;")">@unread</span>
-                            </a>
-                        </li>
-                    }
-                    @if (!chattedUsers.Any())
-                    {
-                        <li class="nav-item px-3 py-2 text-muted small" id="no-conversations">No conversations yet.</li>
-                    }
-                </ul>
-            </div>
-            <!-- Start new conversation -->
-            <div class="card-footer p-2">
-                <form method="get" asp-action="AdminChat">
-                    <select name="userId" class="form-control form-control-sm mb-1"
-                            onchange="this.form.submit()">
-                        <option value="">— Start new chat —</option>
-                        @foreach (var u in allUsers)
-                        {
-                            if (u.Id == selectedUserId)
-                            {
-                                <option value="@u.Id" selected>@(u.FullName ?? u.Email)</option>
-                            }
-                            else
-                            {
-                                <option value="@u.Id">@(u.FullName ?? u.Email)</option>
-                            }
-                        }
-                    </select>
-                </form>
-            </div>
+            <label class="search">
+                <i class="fas fa-search"></i>
+                <input id="search" type="search" placeholder="Search or start a new chat" autocomplete="off" />
+            </label>
         </div>
-    </div>
+        <div class="conv-list" id="conv-list"></div>
+    </aside>
 
-    <!-- Chat Window -->
-    <div class="col-md-9">
-        <div class="card card-primary card-outline">
-            <div class="card-header">
-                <h3 class="card-title">
-                    <i class="fas fa-comments mr-1"></i>
-                    @if (selectedUserId != null)
-                    {
-                        var selUser = allUsers.FirstOrDefault(u => u.Id == selectedUserId);
-                        @(selUser?.FullName ?? selUser?.Email ?? "Chat")
-                    }
-                    else
-                    {
-                        @:Select a user to start chatting
-                    }
-                </h3>
-            </div>
+    <!-- Chat -->
+    <main class="chat" id="chat">
+        <div class="placeholder" id="placeholder">
+            <i class="fas fa-comments"></i>
+            <div>Select a chat or search for a user to start one.</div>
+        </div>
 
-            <div class="card-body" id="chat-box" style="height:420px;overflow-y:auto;padding:15px;">
-                @if (selectedUserId == null)
-                {
-                    <p class="text-muted text-center mt-5">Select a user from the left panel.</p>
-                }
-                else
-                {
-                    foreach (var msg in Model)
-                    {
-                        bool isMine = msg.SenderId == adminId;
-                        <div class="d-flex mb-3 @(isMine ? "justify-content-end" : "justify-content-start")">
-                            <div class="@(isMine ? "bg-primary text-white" : "bg-light text-dark") rounded p-2"
-                                 style="max-width:70%;word-break:break-word;">
-                                @if (!string.IsNullOrEmpty(msg.ImagePath))
-                                {
-                                    <a href="@msg.ImagePath" target="_blank">
-                                        <img src="@msg.ImagePath" style="max-width:220px;max-height:220px;border-radius:6px;" />
-                                    </a>
-                                }
-                                @if (!string.IsNullOrEmpty(msg.Message))
-                                {
-                                    <div>@msg.Message</div>
-                                }
-                                <small class="d-block @(isMine ? "text-white-50" : "text-muted")" style="font-size:11px;">
-                                    @msg.SentAt.ToLocalTime().ToString("MMM dd, hh:mm tt")
-                                </small>
-                            </div>
-                        </div>
-                    }
-                }
-                <div id="chat-end"></div>
-            </div>
-
-            @if (selectedUserId != null)
-            {
-                <div class="card-footer">
-                    <div id="image-preview-area" class="mb-2" style="display:none;">
-                        <img id="image-preview" style="max-height:80px;border-radius:6px;" />
-                        <button type="button" class="btn btn-xs btn-danger ml-1" id="cancel-image">
-                            <i class="fas fa-times"></i>
-                        </button>
-                    </div>
-                    <div class="input-group">
-                        <input type="text" id="msg-input" class="form-control"
-                               placeholder="Type a message..." autocomplete="off" />
-                        <div class="input-group-append">
-                            <label class="btn btn-default mb-0" title="Send image">
-                                <i class="fas fa-image"></i>
-                                <input type="file" id="img-file" accept="image/*" style="display:none;" />
-                            </label>
-                            <button class="btn btn-primary" id="send-btn">
-                                <i class="fas fa-paper-plane"></i>
-                            </button>
-                        </div>
-                    </div>
+        <div id="chat-view" style="display:none;flex:1;flex-direction:column;min-height:0;">
+            <div class="chat-head">
+                <button class="back-to-list" id="back-to-list" aria-label="Back to chats"><i class="fas fa-arrow-left"></i></button>
+                <div class="avatar sm" id="head-avatar"></div>
+                <div class="who">
+                    <div class="name" id="head-name"></div>
+                    <div class="sub" id="head-sub"></div>
                 </div>
-            }
+                <span class="conn-status" id="conn-status"></span>
+            </div>
+
+            <div class="messages" id="messages"></div>
+
+            <div class="composer">
+                <div class="pending-photo" id="pending-photo" style="display:none;">
+                    <img alt="Photo to send" />
+                    <button type="button" id="pending-cancel" aria-label="Remove photo">&times;</button>
+                </div>
+                <div class="composer-row">
+                    <label class="icon-btn" title="Send a photo" aria-label="Send a photo">
+                        <i class="fas fa-image"></i>
+                        <input type="file" id="photo-input" accept="image/*" style="display:none;" />
+                    </label>
+                    <textarea id="text-input" rows="1" placeholder="Aa" maxlength="2000"></textarea>
+                    <button class="icon-btn" id="send-btn" aria-label="Send" disabled><i class="fas fa-paper-plane"></i></button>
+                </div>
+                <div class="composer-error" id="composer-error" style="display:none;"></div>
+            </div>
         </div>
-    </div>
+    </main>
 </div>
 
-@section scripts {
+<div class="lightbox" id="lightbox"><img alt="" /></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
 <script>
-// Move a conversation to the top of the list when a message comes in or goes out
 (function () {
-    const adminId = "@adminId";
-    const selectedUserId = "@(selectedUserId ?? "")";
-    const list = document.getElementById("conversation-list");
-    const names = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(allUsers.ToDictionary(u => u.Id, u => u.FullName ?? u.Email)));
-    if (!list || !window.chatHubConn) return;
+    const adminId = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AdminId));
+    const initialUserId = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SelectedUserId));
+    const users = new Map(@(Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Users, jsonOptions))).map(u => [u.userId, u]));
+    const convs = new Map(@(Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Conversations, jsonOptions))).map(c => [c.userId, {
+        userId: c.userId, name: c.name, email: c.email,
+        lastText: c.lastIsImage ? null : c.lastMessage, lastIsImage: c.lastIsImage,
+        lastFromAdmin: c.lastFromAdmin, lastAt: new Date(c.lastAtUtc), unread: c.unread
+    }]));
 
-    function findRow(userId) {
-        return Array.from(list.children).find(li => li.dataset.userId === userId) || null;
+    const $ = id => document.getElementById(id);
+    const app = $("app"), list = $("conv-list"), search = $("search");
+    const messagesEl = $("messages"), input = $("text-input"), sendBtn = $("send-btn");
+    const errorEl = $("composer-error"), connStatus = $("conn-status");
+    let currentId = null, lastShown = null, pendingPhoto = null, loadToken = 0;
+
+    // ── Helpers ──────────────────────────────────────────────────────────
+    const palette = ["#0084ff", "#44bec7", "#ffc300", "#fa3c4c", "#d696bb", "#6699cc", "#13cf13", "#ff7e29", "#e68585", "#7646ff"];
+    function colorFor(id) { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) | 0; return palette[Math.abs(h) % palette.length]; }
+    function initials(name) {
+        const parts = (name || "?").trim().split(/\s+/);
+        return ((parts[0] || "?")[0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+    }
+    function avatar(el, id, name) { el.textContent = initials(name); el.style.background = colorFor(id); }
+
+    function sameDay(a, b) { return a.toDateString() === b.toDateString(); }
+    function listTime(d) {
+        const now = new Date();
+        if (sameDay(d, now)) return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        if (now - d < 6 * 864e5) return d.toLocaleDateString([], { weekday: "short" });
+        return d.toLocaleDateString([], { month: "short", day: "numeric" });
+    }
+    function separatorTime(d) {
+        const now = new Date(), t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        if (sameDay(d, now)) return t;
+        const y = new Date(now); y.setDate(now.getDate() - 1);
+        if (sameDay(d, y)) return "Yesterday " + t;
+        if (now - d < 6 * 864e5) return d.toLocaleDateString([], { weekday: "long" }) + " " + t;
+        return d.toLocaleDateString([], { month: "short", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" }) + ", " + t;
+    }
+    function msgDate(m) { return m.sentAtUtc ? new Date(m.sentAtUtc) : new Date(); }
+
+    // ── Conversation list ────────────────────────────────────────────────
+    function convButton(c, isNew) {
+        const b = document.createElement("button");
+        b.className = "conv" + (c.userId === currentId ? " active" : "") + (c.unread > 0 ? " unread" : "");
+        b.addEventListener("click", () => openChat(c.userId, true));
+
+        const av = document.createElement("div");
+        av.className = "avatar";
+        avatar(av, c.userId, c.name);
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        const name = document.createElement("div");
+        name.className = "name";
+        name.textContent = c.name;
+        const preview = document.createElement("div");
+        preview.className = "preview";
+        const text = document.createElement("span");
+        text.className = "text";
+        if (isNew) {
+            text.textContent = c.email || "Start a conversation";
+        } else {
+            const body = c.lastIsImage ? "📷 Photo" : (c.lastText || "");
+            text.textContent = (c.lastFromAdmin ? "You: " : "") + body;
+        }
+        preview.appendChild(text);
+        if (!isNew && c.lastAt) {
+            const time = document.createElement("span");
+            time.className = "time";
+            time.textContent = "· " + listTime(c.lastAt);
+            preview.appendChild(time);
+        }
+        meta.append(name, preview);
+        b.append(av, meta);
+
+        if (c.unread > 0) {
+            const dot = document.createElement("span");
+            dot.className = "unread-dot";
+            dot.textContent = c.unread > 99 ? "99+" : c.unread;
+            b.appendChild(dot);
+        }
+        return b;
     }
 
-    function newRow(userId) {
-        const li = document.createElement("li");
-        li.className = "nav-item";
-        li.dataset.userId = userId;
-        const a = document.createElement("a");
-        a.href = "@Url.Action("AdminChat", "Chat")?userId=" + encodeURIComponent(userId);
-        a.className = "nav-link";
-        a.innerHTML = '<i class="fas fa-user mr-1"></i>';
-        a.appendChild(document.createTextNode(names[userId] || "User"));
-        const badge = document.createElement("span");
-        badge.className = "badge badge-danger float-right js-unread";
-        badge.style.display = "none";
-        badge.textContent = "0";
-        a.appendChild(badge);
-        li.appendChild(a);
-        const empty = document.getElementById("no-conversations");
-        if (empty) empty.remove();
-        return li;
+    function renderList() {
+        const q = search.value.trim().toLowerCase();
+        const matches = c => !q || (c.name || "").toLowerCase().includes(q) || (c.email || "").toLowerCase().includes(q);
+        list.innerHTML = "";
+
+        const sorted = [...convs.values()].filter(matches).sort((a, b) => b.lastAt - a.lastAt);
+        sorted.forEach(c => list.appendChild(convButton(c, false)));
+
+        if (q) {
+            const others = [...users.values()].filter(u => !convs.has(u.userId) && matches(u)).slice(0, 30);
+            if (others.length) {
+                const label = document.createElement("div");
+                label.className = "section-label";
+                label.textContent = "Start a new chat";
+                list.appendChild(label);
+                others.forEach(u => list.appendChild(convButton({ userId: u.userId, name: u.name, email: u.email, unread: 0 }, true)));
+            }
+            if (!sorted.length && !others.length) list.innerHTML = '<div class="empty-list">No one matches that search.</div>';
+        } else if (!sorted.length) {
+            list.innerHTML = '<div class="empty-list">No chats yet. Search for a user to start one.</div>';
+        }
+    }
+    search.addEventListener("input", renderList);
+
+    // ── Messages ─────────────────────────────────────────────────────────
+    function addMessage(m) {
+        const date = msgDate(m);
+        const mine = m.senderId === adminId;
+
+        // Time separator after a gap, like Messenger
+        const gap = !lastShown || date - lastShown.date > 15 * 60 * 1000 || !sameDay(date, lastShown.date);
+        if (gap) {
+            const sep = document.createElement("div");
+            sep.className = "time-sep";
+            sep.textContent = separatorTime(date);
+            messagesEl.appendChild(sep);
+        }
+        const continues = !gap && lastShown && lastShown.mine === mine && date - lastShown.date < 60 * 1000;
+
+        const row = document.createElement("div");
+        row.className = "row " + (mine ? "mine" : "theirs") + (continues ? " cont" : "");
+        row.title = date.toLocaleString();
+        const stack = document.createElement("div");
+        stack.className = "stack";
+
+        if (m.imagePath) {
+            const b = document.createElement("div");
+            b.className = "bubble photo";
+            const img = document.createElement("img");
+            img.src = m.imagePath;
+            img.alt = "Photo";
+            img.loading = "lazy";
+            img.addEventListener("load", () => { if (nearBottom) scrollToEnd(); });
+            img.addEventListener("click", () => openLightbox(m.imagePath));
+            b.appendChild(img);
+            stack.appendChild(b);
+        }
+        if (m.message) {
+            const b = document.createElement("div");
+            b.className = "bubble";
+            b.textContent = m.message;
+            stack.appendChild(b);
+        }
+        row.appendChild(stack);
+        messagesEl.appendChild(row);
+        lastShown = { date, mine };
     }
 
-    window.chatHubConn.on("ReceiveMessage", function (msg) {
+    let nearBottom = true;
+    messagesEl.addEventListener("scroll", () => {
+        nearBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 80;
+    });
+    function scrollToEnd() { messagesEl.scrollTop = messagesEl.scrollHeight; nearBottom = true; }
+
+    // ── Open a conversation ──────────────────────────────────────────────
+    function openChat(userId, pushHistory) {
+        const info = convs.get(userId) || users.get(userId);
+        if (!info) return;
+        currentId = userId;
+        clearPhoto();
+        errorEl.style.display = "none";
+
+        $("placeholder").style.display = "none";
+        $("chat-view").style.display = "flex";
+        app.classList.add("show-chat");
+        avatar($("head-avatar"), userId, info.name);
+        $("head-name").textContent = info.name;
+        $("head-sub").textContent = info.email || "";
+
+        const c = convs.get(userId);
+        if (c) c.unread = 0;
+        if (search.value && !convs.has(userId)) search.value = "";
+        renderList();
+
+        if (pushHistory) history.pushState({ userId }, "", "?userId=" + encodeURIComponent(userId));
+
+        messagesEl.innerHTML = '<div class="time-sep">Loading…</div>';
+        lastShown = null;
+        const token = ++loadToken;
+        fetch("/Chat/AdminMessages?userId=" + encodeURIComponent(userId))
+            .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+            .then(data => {
+                if (token !== loadToken) return;   // switched chats meanwhile
+                messagesEl.innerHTML = "";
+                lastShown = null;
+                if (!data.messages.length) {
+                    messagesEl.innerHTML = '<div class="placeholder" style="flex:1"><div>No messages yet. Say hi!</div></div>';
+                }
+                data.messages.forEach(addMessage);
+                scrollToEnd();
+            })
+            .catch(() => {
+                if (token === loadToken) messagesEl.innerHTML = '<div class="time-sep">Could not load messages.</div>';
+            });
+
+        updateSendState();
+        if (window.matchMedia("(min-width: 768px)").matches) input.focus();
+    }
+
+    function closeChat() {
+        currentId = null;
+        app.classList.remove("show-chat");
+        $("chat-view").style.display = "none";
+        $("placeholder").style.display = "";
+        renderList();
+    }
+
+    $("back-to-list").addEventListener("click", () => {
+        if (history.state && history.state.userId) history.back(); else { history.replaceState({}, "", location.pathname); closeChat(); }
+    });
+    window.addEventListener("popstate", e => {
+        const id = (e.state && e.state.userId) || new URLSearchParams(location.search).get("userId");
+        if (id) openChat(id, false); else closeChat();
+    });
+
+    // ── Live connection ──────────────────────────────────────────────────
+    const conn = new signalR.HubConnectionBuilder().withUrl("/chatHub").withAutomaticReconnect().build();
+
+    function setConn(text, bad) { connStatus.textContent = text; connStatus.classList.toggle("bad", !!bad); updateSendState(); }
+    conn.onreconnecting(() => setConn("Reconnecting…", true));
+    conn.onreconnected(() => setConn(""));
+    conn.onclose(() => setConn("Offline — refresh the page", true));
+
+    conn.on("ReceiveMessage", function (msg) {
         const otherId = msg.senderId === adminId ? msg.receiverId : msg.senderId;
         if (!otherId) return;
+        const fromUser = msg.senderId !== adminId;
 
-        const row = findRow(otherId) || newRow(otherId);
-        list.prepend(row);
-
-        // Count it as unread unless that conversation is open
-        if (msg.senderId !== adminId && otherId !== selectedUserId) {
-            const badge = row.querySelector(".js-unread");
-            badge.textContent = (parseInt(badge.textContent, 10) || 0) + 1;
-            badge.style.display = "";
+        let c = convs.get(otherId);
+        if (!c) {
+            const u = users.get(otherId) || { name: "User", email: null };
+            c = { userId: otherId, name: u.name, email: u.email, unread: 0 };
+            convs.set(otherId, c);
         }
-    });
-})();
-</script>
-@if (selectedUserId != null)
-{
-<script>
-(function () {
-    const myUserId     = "@adminId";
-    const targetUserId = "@selectedUserId";
-    let pendingImagePath = null;
+        c.lastText = msg.message || null;
+        c.lastIsImage = !msg.message && !!msg.imagePath;
+        c.lastFromAdmin = !fromUser;
+        c.lastAt = msgDate(msg);
 
-    function setupChat(conn) {
-        conn.on("ReceiveMessage", function (msg) {
-            if (msg.senderId === targetUserId || msg.senderId === myUserId) {
-                appendMessage(msg);
-                scrollToBottom();
-            }
-            if (msg.senderId !== myUserId) {
-                conn.invoke("MarkRead", msg.senderId).catch(() => {});
-                updateChatBadge(0);
-            }
-        });
-        conn.invoke("MarkRead", targetUserId).catch(() => {});
-    }
-
-    if (window.chatHubConn) {
-        if (window.chatHubConn.state === signalR.HubConnectionState.Connected) {
-            setupChat(window.chatHubConn);
-        } else {
-            const poll = setInterval(() => {
-                if (window.chatHubConn.state === signalR.HubConnectionState.Connected) {
-                    clearInterval(poll);
-                    setupChat(window.chatHubConn);
-                }
-            }, 100);
+        if (otherId === currentId) {
+            const empty = messagesEl.querySelector(".placeholder");
+            if (empty) empty.remove();
+            const stick = nearBottom || !fromUser;
+            addMessage(msg);
+            if (stick) scrollToEnd();
+            if (fromUser) conn.invoke("MarkRead", otherId).catch(() => { });
+        } else if (fromUser) {
+            c.unread = (c.unread || 0) + 1;
         }
-    }
-
-    document.getElementById("send-btn").addEventListener("click", sendMessage);
-    document.getElementById("msg-input").addEventListener("keydown", e => {
-        if (e.key === "Enter") sendMessage();
+        renderList();
     });
 
-    function sendMessage() {
-        const conn = window.chatHubConn;
-        if (!conn) return;
-        if (pendingImagePath) {
-            conn.invoke("SendImageMessage", targetUserId, pendingImagePath).catch(console.error);
-            pendingImagePath = null;
-            document.getElementById("image-preview-area").style.display = "none";
-            return;
-        }
-        const text = document.getElementById("msg-input").value.trim();
-        if (!text) return;
-        conn.invoke("SendMessage", targetUserId, text).catch(console.error);
-        document.getElementById("msg-input").value = "";
+    setConn("Connecting…");
+    conn.start().then(() => setConn("")).catch(() => setConn("Offline — refresh the page", true));
+
+    // ── Sending ──────────────────────────────────────────────────────────
+    function connected() { return conn.state === signalR.HubConnectionState.Connected; }
+    function updateSendState() {
+        sendBtn.disabled = !currentId || !connected() || (!input.value.trim() && !pendingPhoto);
     }
 
-    document.getElementById("img-file").addEventListener("change", async function () {
-        const file = this.files[0];
-        if (!file) return;
-        const formData = new FormData();
-        formData.append("file", file);
+    function autoGrow() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 120) + "px"; }
+    input.addEventListener("input", () => { autoGrow(); updateSendState(); });
+    input.addEventListener("keydown", e => {
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+    });
+    sendBtn.addEventListener("click", send);
+
+    function showError(text) { errorEl.textContent = text; errorEl.style.display = ""; }
+
+    async function send() {
+        if (sendBtn.disabled) return;
+        const to = currentId, text = input.value.trim(), photo = pendingPhoto;
+        errorEl.style.display = "none";
+        sendBtn.disabled = true;
         try {
-            const resp = await fetch("/Chat/UploadImage", { method: "POST", body: formData });
-            if (!resp.ok) { alert("Upload failed: " + await resp.text()); return; }
-            const data = await resp.json();
-            pendingImagePath = data.path;
-            document.getElementById("image-preview").src = pendingImagePath;
-            document.getElementById("image-preview-area").style.display = "block";
-        } catch (e) { alert("Upload error: " + e); }
-        this.value = "";
-    });
-
-    document.getElementById("cancel-image").addEventListener("click", () => {
-        pendingImagePath = null;
-        document.getElementById("image-preview-area").style.display = "none";
-    });
-
-    function appendMessage(msg) {
-        const isMine = msg.senderId === myUserId;
-        const wrapper = document.createElement("div");
-        wrapper.className = "d-flex mb-3 " + (isMine ? "justify-content-end" : "justify-content-start");
-        let inner = "";
-        if (msg.imagePath) {
-            inner += `<a href="${msg.imagePath}" target="_blank">
-                        <img src="${msg.imagePath}" style="max-width:220px;max-height:220px;border-radius:6px;" />
-                      </a>`;
+            // The hub echoes each message back, which adds it to the chat
+            if (photo) await conn.invoke("SendImageMessage", to, photo);
+            if (text) await conn.invoke("SendMessage", to, text);
+            input.value = "";
+            autoGrow();
+            clearPhoto();
+        } catch (e) {
+            showError("Could not send. Check your connection and try again.");
+        } finally {
+            updateSendState();
+            input.focus();
         }
-        if (msg.message) inner += `<div>${escHtml(msg.message)}</div>`;
-        inner += `<small class="d-block ${isMine ? "text-white-50" : "text-muted"}" style="font-size:11px;">${msg.sentAt}</small>`;
-        wrapper.innerHTML = `<div class="${isMine ? "bg-primary text-white" : "bg-light text-dark"} rounded p-2"
-                                   style="max-width:70%;word-break:break-word;">${inner}</div>`;
-        document.getElementById("chat-end").before(wrapper);
     }
 
-    function escHtml(s) {
-        return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-    }
+    // ── Photos ───────────────────────────────────────────────────────────
+    const pendingEl = $("pending-photo");
+    function clearPhoto() { pendingPhoto = null; pendingEl.style.display = "none"; pendingEl.querySelector("img").src = ""; updateSendState(); }
+    $("pending-cancel").addEventListener("click", clearPhoto);
 
-    function scrollToBottom() {
-        const box = document.getElementById("chat-box");
-        box.scrollTop = box.scrollHeight;
-    }
+    $("photo-input").addEventListener("change", async function () {
+        const file = this.files[0];
+        this.value = "";
+        if (!file) return;
+        errorEl.style.display = "none";
+        const form = new FormData();
+        form.append("file", file);
+        try {
+            const r = await fetch("/Chat/UploadImage", { method: "POST", body: form });
+            if (!r.ok) throw new Error(await r.text() || "Upload failed.");
+            const data = await r.json();
+            pendingPhoto = data.path;
+            pendingEl.querySelector("img").src = data.path;
+            pendingEl.style.display = "";
+        } catch (e) {
+            showError(e.message || "Could not upload the photo.");
+        }
+        updateSendState();
+    });
 
-    scrollToBottom();
+    // ── Lightbox ─────────────────────────────────────────────────────────
+    const lightbox = $("lightbox");
+    function openLightbox(src) { lightbox.querySelector("img").src = src; lightbox.classList.add("open"); }
+    lightbox.addEventListener("click", () => lightbox.classList.remove("open"));
+    document.addEventListener("keydown", e => { if (e.key === "Escape") lightbox.classList.remove("open"); });
+
+    // ── Start ────────────────────────────────────────────────────────────
+    renderList();
+    if (initialUserId && (convs.has(initialUserId) || users.has(initialUserId))) {
+        history.replaceState({ userId: initialUserId }, "", "?userId=" + encodeURIComponent(initialUserId));
+        openChat(initialUserId, false);
+    }
 })();
 </script>
-}
-}
+</body>
+</html>

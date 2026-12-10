@@ -43,7 +43,8 @@ namespace GameDataCollection.Hubs
                 receiverId,
                 message,
                 imagePath = (string?)null,
-                sentAt = chatMessage.SentAt.ToString("hh:mm tt")
+                sentAt = chatMessage.SentAt.ToString("hh:mm tt"),
+                sentAtUtc = DateTime.SpecifyKind(chatMessage.SentAt, DateTimeKind.Utc)
             };
 
             await Clients.User(receiverId).SendAsync("ReceiveMessage", payload);
@@ -75,7 +76,8 @@ namespace GameDataCollection.Hubs
                 receiverId,
                 message = (string?)null,
                 imagePath,
-                sentAt = chatMessage.SentAt.ToString("hh:mm tt")
+                sentAt = chatMessage.SentAt.ToString("hh:mm tt"),
+                sentAtUtc = DateTime.SpecifyKind(chatMessage.SentAt, DateTimeKind.Utc)
             };
 
             await Clients.User(receiverId).SendAsync("ReceiveMessage", payload);

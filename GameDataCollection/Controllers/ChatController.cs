@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using GameDataCollection.Hubs;
 using GameDataCollection.Services;
+using GameDataCollection.ViewModels;
 using System.Text.RegularExpressions;
 
 namespace GameDataCollection.Controllers
@@ -59,62 +60,98 @@ namespace GameDataCollection.Controllers
             return View(messages);
         }
 
-        // ── Admin chat ────────────────────────────────────────────────────
+        // ── Admin chat (Messenger-style) ──────────────────────────────────
+        // The page gets the conversation list; each conversation's messages come from AdminMessages.
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> AdminChat(string? userId = null)
         {
             var adminId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
 
-            // Users who have ever messaged admin (or admin messaged them), with their latest message time
-            var lastMessageAt = await _db.ChatMessages
+            // Latest message of every conversation the admin is in
+            var lastIds = await _db.ChatMessages
                 .Where(m => m.SenderId == adminId || m.ReceiverId == adminId)
-                .Select(m => new { OtherId = m.SenderId == adminId ? m.ReceiverId : m.SenderId, m.SentAt })
+                .Select(m => new { OtherId = m.SenderId == adminId ? m.ReceiverId : m.SenderId, m.Id })
                 .GroupBy(x => x.OtherId)
-                .Select(g => new { UserId = g.Key, Last = g.Max(x => x.SentAt) })
-                .ToDictionaryAsync(x => x.UserId, x => x.Last);
-            var chattedUserIds = lastMessageAt.Keys.ToList();
+                .Select(g => g.Max(x => x.Id))
+                .ToListAsync();
+            var lastMessages = await _db.ChatMessages
+                .Where(m => lastIds.Contains(m.Id))
+                .Select(m => new { m.SenderId, m.ReceiverId, m.Message, m.ImagePath, m.SentAt })
+                .ToListAsync();
 
-            // Most recent conversation on top
-            var chattedUsers = (await _userManager.Users
-                .Where(u => chattedUserIds.Contains(u.Id) && u.Id != adminId)
-                .ToListAsync())
-                .OrderByDescending(u => lastMessageAt[u.Id])
-                .ToList();
-
-            // Unread counts per user for admin
             var unreadByUser = await _db.ChatMessages
                 .Where(m => m.ReceiverId == adminId && !m.IsRead)
                 .GroupBy(m => m.SenderId)
                 .Select(g => new { UserId = g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.UserId, x => x.Count);
 
-            List<ChatMessage> messages = new();
-            if (userId != null)
-            {
-                messages = await _db.ChatMessages
-                    .Where(m => (m.SenderId == adminId && m.ReceiverId == userId) ||
-                                 (m.SenderId == userId && m.ReceiverId == adminId))
-                    .OrderBy(m => m.SentAt)
-                    .ToListAsync();
-
-                // Mark incoming messages as read
-                var unread = messages.Where(m => m.SenderId == userId && !m.IsRead).ToList();
-                foreach (var msg in unread) msg.IsRead = true;
-                if (unread.Count > 0) await _db.SaveChangesAsync();
-            }
-
-            // All users for "new conversation" dropdown
-            var allUsers = await _userManager.Users
+            var users = await _userManager.Users
                 .Where(u => u.Id != adminId)
                 .OrderBy(u => u.FullName)
+                .Select(u => new ChatUserSummary { UserId = u.Id, Name = u.FullName ?? u.Email ?? "User", Email = u.Email })
                 .ToListAsync();
+            var usersById = users.ToDictionary(u => u.UserId);
 
-            ViewBag.AdminId = adminId;
-            ViewBag.SelectedUserId = userId;
-            ViewBag.ChattedUsers = chattedUsers;
-            ViewBag.UnreadByUser = unreadByUser;
-            ViewBag.AllUsers = allUsers;
-            return View("~/Views/Admin/Chat.cshtml", messages);
+            var conversations = lastMessages
+                .Select(m =>
+                {
+                    var otherId = m.SenderId == adminId ? m.ReceiverId : m.SenderId;
+                    usersById.TryGetValue(otherId, out var u);
+                    return new ChatConversationSummary
+                    {
+                        UserId = otherId,
+                        Name = u?.Name ?? "Unknown user",
+                        Email = u?.Email,
+                        LastMessage = m.Message,
+                        LastIsImage = string.IsNullOrEmpty(m.Message) && !string.IsNullOrEmpty(m.ImagePath),
+                        LastFromAdmin = m.SenderId == adminId,
+                        LastAtUtc = DateTime.SpecifyKind(m.SentAt, DateTimeKind.Utc),
+                        Unread = unreadByUser.TryGetValue(otherId, out var c) ? c : 0
+                    };
+                })
+                .Where(c => c.UserId != adminId)
+                .OrderByDescending(c => c.LastAtUtc)
+                .ToList();
+
+            return View("~/Views/Admin/Chat.cshtml", new AdminChatViewModel
+            {
+                AdminId = adminId,
+                SelectedUserId = userId,
+                Conversations = conversations,
+                Users = users
+            });
+        }
+
+        // ── One conversation's messages (JSON, for the admin chat) ────────
+        [HttpGet]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> AdminMessages(string userId)
+        {
+            var adminId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
+
+            var messages = await _db.ChatMessages
+                .Where(m => (m.SenderId == adminId && m.ReceiverId == userId) ||
+                            (m.SenderId == userId && m.ReceiverId == adminId))
+                .OrderByDescending(m => m.SentAt)
+                .Take(300)
+                .ToListAsync();
+            messages.Reverse();   // oldest first
+
+            // Opening the conversation reads the user's messages
+            var unread = messages.Where(m => m.SenderId == userId && !m.IsRead).ToList();
+            foreach (var msg in unread) msg.IsRead = true;
+            if (unread.Count > 0) await _db.SaveChangesAsync();
+
+            return Json(new
+            {
+                messages = messages.Select(m => new
+                {
+                    senderId = m.SenderId,
+                    message = m.Message,
+                    imagePath = m.ImagePath,
+                    sentAtUtc = DateTime.SpecifyKind(m.SentAt, DateTimeKind.Utc)
+                })
+            });
         }
 
         // ── Send to admin (used by the message popup) ─────────────────────
@@ -154,7 +191,8 @@ namespace GameDataCollection.Controllers
                 receiverId = adminId,
                 message = chatMessage.Message,
                 imagePath = chatMessage.ImagePath,
-                sentAt = chatMessage.SentAt.ToString("hh:mm tt")
+                sentAt = chatMessage.SentAt.ToString("hh:mm tt"),
+                sentAtUtc = DateTime.SpecifyKind(chatMessage.SentAt, DateTimeKind.Utc)
             };
 
             await _hub.Clients.User(adminId).SendAsync("ReceiveMessage", payload);
@@ -325,7 +363,8 @@ namespace GameDataCollection.Controllers
                 senderId = adminId,
                 message,
                 imagePath = (string?)null,
-                sentAt = sentAt.ToLocalTime().ToString("hh:mm tt")
+                sentAt = sentAt.ToLocalTime().ToString("hh:mm tt"),
+                sentAtUtc = sentAt
             };
 
             foreach (var uid in userIds)
