@@ -25,7 +25,7 @@
                 </div>
             }
 
-            <form method="post" asp-action="BulkMessage" asp-controller="Chat">
+            <form method="post" asp-action="BulkMessage" asp-controller="Chat" enctype="multipart/form-data">
                 @Html.AntiForgeryToken()
                 <div class="card-body">
 
@@ -33,7 +33,23 @@
                     <div class="form-group">
                         <label for="message"><strong>Message</strong></label>
                         <textarea id="message" name="message" class="form-control" rows="4"
-                                  placeholder="Type your message here..." required></textarea>
+                                  placeholder="Type your message here..."></textarea>
+                    </div>
+
+                    <!-- Image (optional) -->
+                    <div class="form-group">
+                        <label class="d-block"><strong>Image</strong> <span class="text-muted small">(optional — send it alone or with the message)</span></label>
+                        <label class="btn btn-outline-primary mb-0" for="image">
+                            <i class="fas fa-image mr-1"></i> Choose image
+                        </label>
+                        <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none;" />
+                        <div id="image-preview" class="mt-2" style="display:none;position:relative;width:max-content;">
+                            <img src="" alt="Image to send" class="rounded border" style="max-height:140px;max-width:240px;" />
+                            <button type="button" id="image-remove" class="btn btn-sm btn-dark rounded-circle"
+                                    style="position:absolute;top:-8px;right:-8px;width:26px;height:26px;padding:0;line-height:1;"
+                                    aria-label="Remove image">&times;</button>
+                        </div>
+                        <small id="image-error" class="text-danger" style="display:none;"></small>
                     </div>
 
                     <!-- Select users -->
@@ -93,11 +109,42 @@
 
 @section Scripts {
 <script>
+    const messageBox = document.getElementById('message');
+    const imageInput = document.getElementById('image');
+    const preview = document.getElementById('image-preview');
+    const imageError = document.getElementById('image-error');
+
+    // Send needs at least one recipient, and a message or an image
     function updateCount() {
         const checked = document.querySelectorAll('.user-checkbox:checked').length;
+        const hasContent = messageBox.value.trim() !== '' || imageInput.files.length > 0;
         document.getElementById('selected-count').textContent = checked;
-        document.getElementById('send-btn').disabled = checked === 0;
+        document.getElementById('send-btn').disabled = checked === 0 || !hasContent;
     }
+    messageBox.addEventListener('input', updateCount);
+
+    imageInput.addEventListener('change', function () {
+        imageError.style.display = 'none';
+        const file = this.files[0];
+        if (file && file.size > 5 * 1024 * 1024) {
+            imageError.textContent = 'Max file size is 5 MB.';
+            imageError.style.display = 'block';
+            this.value = '';
+        }
+        if (this.files[0]) {
+            preview.querySelector('img').src = URL.createObjectURL(this.files[0]);
+            preview.style.display = 'block';
+        } else {
+            preview.style.display = 'none';
+        }
+        updateCount();
+    });
+
+    document.getElementById('image-remove').addEventListener('click', function () {
+        imageInput.value = '';
+        preview.style.display = 'none';
+        updateCount();
+    });
 
     function toggleRow(row) {
         const cb = row.querySelector('.user-checkbox');

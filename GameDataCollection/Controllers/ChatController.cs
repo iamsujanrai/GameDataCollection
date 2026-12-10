@@ -329,17 +329,33 @@ namespace GameDataCollection.Controllers
 
         [HttpPost]
         [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> BulkMessage(List<string> userIds, string message)
+        public async Task<IActionResult> BulkMessage(List<string> userIds, string? message, IFormFile? image)
         {
-            if (string.IsNullOrWhiteSpace(message))
+            message = string.IsNullOrWhiteSpace(message) ? null : message.Trim();
+            var hasImage = image != null && image.Length > 0;
+
+            if (message == null && !hasImage)
             {
-                TempData["Error"] = "Message cannot be empty.";
+                TempData["Error"] = "Type a message or choose an image.";
                 return RedirectToAction(nameof(BulkMessage));
             }
             if (userIds == null || userIds.Count == 0)
             {
                 TempData["Error"] = "Please select at least one user.";
                 return RedirectToAction(nameof(BulkMessage));
+            }
+
+            // One copy of the image, shared by every recipient's message
+            string? imagePath = null;
+            if (hasImage)
+            {
+                var (path, error) = await SaveChatImageAsync(image!);
+                if (error != null)
+                {
+                    TempData["Error"] = error;
+                    return RedirectToAction(nameof(BulkMessage));
+                }
+                imagePath = path;
             }
 
             var adminId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
@@ -350,6 +366,7 @@ namespace GameDataCollection.Controllers
                 SenderId = adminId,
                 ReceiverId = uid,
                 Message = message,
+                ImagePath = imagePath,
                 SentAt = sentAt,
                 IsRead = false
             }).ToList();
@@ -358,17 +375,17 @@ namespace GameDataCollection.Controllers
             await _db.SaveChangesAsync();
 
             // Push real-time notifications to online users
-            var payload = new
-            {
-                senderId = adminId,
-                message,
-                imagePath = (string?)null,
-                sentAt = sentAt.ToLocalTime().ToString("hh:mm tt"),
-                sentAtUtc = sentAt
-            };
-
             foreach (var uid in userIds)
             {
+                var payload = new
+                {
+                    senderId = adminId,
+                    receiverId = uid,
+                    message,
+                    imagePath,
+                    sentAt = sentAt.ToLocalTime().ToString("hh:mm tt"),
+                    sentAtUtc = sentAt
+                };
                 await _hub.Clients.User(uid).SendAsync("ReceiveMessage", payload);
                 await _hub.Clients.User(uid).SendAsync("NewMessageNotification");
             }
@@ -380,8 +397,9 @@ namespace GameDataCollection.Controllers
                 .ToListAsync();
 
             var chatUrl = Url.Action("Index", "Chat", null, Request.Scheme);
+            var imageUrl = imagePath == null ? null : $"{Request.Scheme}://{Request.Host}{imagePath}";
             var mails = recipients
-                .Select(r => (To: r.Email!, Body: EmailSender.AdminMessageTemplate(r.FullName ?? "there", message, null, chatUrl)))
+                .Select(r => (To: r.Email!, Body: EmailSender.AdminMessageTemplate(r.FullName ?? "there", message, imageUrl, chatUrl)))
                 .ToList();
 
             // One background task sending in turn, so the mail server isn't hit all at once
@@ -391,7 +409,7 @@ namespace GameDataCollection.Controllers
                     EmailSender.EmailSend(mail.To, "New message from Aliyah Gaming", mail.Body);
             });
 
-            _push.QueueToUsers(userIds, "New message from Aliyah Gaming", message, "/Chat/Index");
+            _push.QueueToUsers(userIds, "New message from Aliyah Gaming", message ?? "📷 Photo", "/Chat/Index");
 
             TempData["Success"] = $"Message sent to {userIds.Count} user(s), and emailed to {mails.Count}.";
             return RedirectToAction(nameof(BulkMessage));
@@ -404,13 +422,20 @@ namespace GameDataCollection.Controllers
             if (file == null || file.Length == 0)
                 return BadRequest("No file.");
 
+            var (path, error) = await SaveChatImageAsync(file);
+            return error != null ? BadRequest(error) : Json(new { path });
+        }
+
+        // Saves a chat image under wwwroot/uploads/chat; returns its public path, or why it was refused
+        private async Task<(string? Path, string? Error)> SaveChatImageAsync(IFormFile file)
+        {
             var allowed = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
             var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
             if (!allowed.Contains(ext))
-                return BadRequest("Only image files are allowed.");
+                return (null, "Only image files are allowed.");
 
             if (file.Length > 5 * 1024 * 1024)
-                return BadRequest("Max file size is 5 MB.");
+                return (null, "Max file size is 5 MB.");
 
             var uploadsDir = Path.Combine(_env.WebRootPath, "uploads", "chat");
             Directory.CreateDirectory(uploadsDir);
@@ -421,7 +446,7 @@ namespace GameDataCollection.Controllers
             await using var stream = new FileStream(fullPath, FileMode.Create);
             await file.CopyToAsync(stream);
 
-            return Json(new { path = $"/uploads/chat/{fileName}" });
+            return ($"/uploads/chat/{fileName}", null);
         }
     }
 }
