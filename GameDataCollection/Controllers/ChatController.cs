@@ -123,29 +123,45 @@ namespace GameDataCollection.Controllers
         }
 
         // ── One conversation's messages (JSON, for the admin chat) ────────
+        // Pages of 10, newest first: no beforeId gives the latest 10; beforeId gives the 10 before that message.
+        private const int AdminMessagesPageSize = 10;
+
         [HttpGet]
         [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> AdminMessages(string userId)
+        public async Task<IActionResult> AdminMessages(string userId, long? beforeId = null)
         {
             var adminId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
 
-            var messages = await _db.ChatMessages
+            var query = _db.ChatMessages
                 .Where(m => (m.SenderId == adminId && m.ReceiverId == userId) ||
-                            (m.SenderId == userId && m.ReceiverId == adminId))
-                .OrderByDescending(m => m.SentAt)
-                .Take(300)
-                .ToListAsync();
-            messages.Reverse();   // oldest first
+                            (m.SenderId == userId && m.ReceiverId == adminId));
+            if (beforeId != null)
+                query = query.Where(m => m.Id < beforeId);
 
-            // Opening the conversation reads the user's messages
-            var unread = messages.Where(m => m.SenderId == userId && !m.IsRead).ToList();
-            foreach (var msg in unread) msg.IsRead = true;
-            if (unread.Count > 0) await _db.SaveChangesAsync();
+            // One extra row tells us whether there are older messages still to load
+            var page = await query
+                .OrderByDescending(m => m.Id)
+                .Take(AdminMessagesPageSize + 1)
+                .Select(m => new { m.Id, m.SenderId, m.Message, m.ImagePath, m.SentAt })
+                .ToListAsync();
+            var hasMore = page.Count > AdminMessagesPageSize;
+            if (hasMore) page.RemoveAt(page.Count - 1);
+            page.Reverse();   // oldest first
+
+            // Opening the conversation reads all of the user's messages, loaded or not
+            if (beforeId == null)
+            {
+                await _db.ChatMessages
+                    .Where(m => m.SenderId == userId && m.ReceiverId == adminId && !m.IsRead)
+                    .ExecuteUpdateAsync(s => s.SetProperty(m => m.IsRead, true));
+            }
 
             return Json(new
             {
-                messages = messages.Select(m => new
+                hasMore,
+                messages = page.Select(m => new
                 {
+                    id = m.Id,
                     senderId = m.SenderId,
                     message = m.Message,
                     imagePath = m.ImagePath,

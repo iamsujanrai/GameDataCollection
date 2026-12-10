@@ -99,7 +99,12 @@
         .conn-status { font-size: 12px; color: var(--muted); }
         .conn-status.bad { color: #d93025; }
 
-        .messages { flex: 1; overflow-y: auto; padding: 16px 16px 8px; display: flex; flex-direction: column; }
+        .messages {
+            flex: 1; overflow-y: auto; padding: 8px 16px 8px; display: flex; flex-direction: column;
+            position: relative;      /* rows' offsetTop is measured from here */
+            overflow-anchor: none;   /* we keep the scroll position ourselves when older messages load */
+        }
+        .history-top { min-height: 28px; text-align: center; font-size: 12px; color: var(--muted); padding: 6px 0; flex-shrink: 0; }
         .time-sep { text-align: center; font-size: 12px; color: var(--muted); margin: 14px 0 8px; font-weight: 600; }
         .row { display: flex; margin-top: 8px; }
         .row.cont { margin-top: 2px; }
@@ -333,23 +338,19 @@
     search.addEventListener("input", renderList);
 
     // ── Messages ─────────────────────────────────────────────────────────
-    function addMessage(m) {
-        const date = msgDate(m);
-        const mine = m.senderId === adminId;
+    // Messages load 10 at a time: the latest 10 on opening, 10 more each time you reach the top.
+    let topEl = null, oldestId = null, hasMore = false, loadingOlder = false;
 
-        // Time separator after a gap, like Messenger
-        const gap = !lastShown || date - lastShown.date > 15 * 60 * 1000 || !sameDay(date, lastShown.date);
-        if (gap) {
-            const sep = document.createElement("div");
-            sep.className = "time-sep";
-            sep.textContent = separatorTime(date);
-            messagesEl.appendChild(sep);
-        }
-        const continues = !gap && lastShown && lastShown.mine === mine && date - lastShown.date < 60 * 1000;
+    // Time separator after a 15-minute gap; bubbles sent within a minute group together, like Messenger
+    function isGap(prev, date) { return !prev || date - prev.date > 15 * 60 * 1000 || !sameDay(date, prev.date); }
+    function continuesFrom(prev, date, mine) { return !!prev && prev.mine === mine && date - prev.date < 60 * 1000; }
 
+    function makeRow(m, date, mine, continues) {
         const row = document.createElement("div");
         row.className = "row " + (mine ? "mine" : "theirs") + (continues ? " cont" : "");
         row.title = date.toLocaleString();
+        row.dataset.t = date.getTime();
+        row.dataset.mine = mine ? "1" : "0";
         const stack = document.createElement("div");
         stack.className = "stack";
 
@@ -358,9 +359,14 @@
             b.className = "bubble photo";
             const img = document.createElement("img");
             img.src = m.imagePath;
-            img.alt = "Photo";
+            img.alt = "";               // no alt-text box, so the image takes no space until it loads
+            img.setAttribute("aria-label", "Photo");
             img.loading = "lazy";
-            img.addEventListener("load", () => { if (nearBottom) scrollToEnd(); });
+            img.addEventListener("load", () => {
+                if (nearBottom) { scrollToEnd(); return; }
+                // An image above what you're reading just got its height: keep your place
+                if (row.offsetTop < messagesEl.scrollTop) messagesEl.scrollTop += img.offsetHeight;
+            });
             img.addEventListener("click", () => openLightbox(m.imagePath));
             b.appendChild(img);
             stack.appendChild(b);
@@ -372,13 +378,93 @@
             stack.appendChild(b);
         }
         row.appendChild(stack);
-        messagesEl.appendChild(row);
-        lastShown = { date, mine };
+        return row;
+    }
+
+    // Builds messages (oldest first) that follow `prev`; returns them and the last one's time/side
+    function build(msgs, prev) {
+        const frag = document.createDocumentFragment();
+        let last = prev;
+        msgs.forEach(m => {
+            const date = msgDate(m), mine = m.senderId === adminId;
+            const gap = isGap(last, date);
+            if (gap) {
+                const sep = document.createElement("div");
+                sep.className = "time-sep";
+                sep.textContent = separatorTime(date);
+                frag.appendChild(sep);
+            }
+            frag.appendChild(makeRow(m, date, mine, !gap && continuesFrom(last, date, mine)));
+            last = { date, mine };
+        });
+        return { frag, last };
+    }
+
+    // A live message, at the bottom
+    function addMessage(m) {
+        const empty = messagesEl.querySelector(".placeholder");
+        if (empty) empty.remove();
+        const res = build([m], lastShown);
+        messagesEl.appendChild(res.frag);
+        lastShown = res.last;
+    }
+
+    // Older page goes above: drop the separator/gap that only existed because the page started there
+    function joinBoundary(prev) {
+        const sep = topEl.nextElementSibling;
+        if (!sep || !sep.classList.contains("time-sep")) return;
+        const row = sep.nextElementSibling;
+        if (!row || !row.classList.contains("row")) return;
+        const date = new Date(Number(row.dataset.t)), mine = row.dataset.mine === "1";
+        if (isGap(prev, date)) return;
+        sep.remove();
+        if (continuesFrom(prev, date, mine)) row.classList.add("cont");
+    }
+
+    function updateTop(name) {
+        topEl.textContent = hasMore ? "" : (oldestId != null ? "This is the start of your chat with " + name + "." : "");
+    }
+
+    function loadOlder() {
+        if (!currentId || !hasMore || loadingOlder || oldestId == null) return;
+        loadingOlder = true;
+        const token = loadToken, userId = currentId;
+        topEl.textContent = "Loading earlier messages…";
+
+        fetch("/Chat/AdminMessages?userId=" + encodeURIComponent(userId) + "&beforeId=" + oldestId)
+            .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+            .then(data => {
+                if (token !== loadToken) return;
+                hasMore = data.hasMore;
+                if (data.messages.length) {
+                    oldestId = data.messages[0].id;
+                    const oldHeight = messagesEl.scrollHeight, oldTop = messagesEl.scrollTop;
+                    const res = build(data.messages, null);
+                    joinBoundary(res.last);
+                    topEl.after(res.frag);
+                    messagesEl.scrollTop = messagesEl.scrollHeight - oldHeight + oldTop;   // stay where you were
+                }
+                updateTop(($("head-name").textContent));
+            })
+            .catch(() => {
+                if (token === loadToken) topEl.textContent = "Could not load earlier messages. Scroll up to try again.";
+            })
+            .finally(() => {
+                if (token !== loadToken) return;
+                loadingOlder = false;
+                fillIfShort();
+            });
+    }
+
+    // Too few messages to scroll: keep loading until there's something to scroll, or nothing left
+    function fillIfShort() {
+        if (hasMore && messagesEl.scrollHeight <= messagesEl.clientHeight + 10) loadOlder();
     }
 
     let nearBottom = true;
     messagesEl.addEventListener("scroll", () => {
         nearBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 80;
+        if (messagesEl.scrollTop < 80) loadOlder();
     });
     function scrollToEnd() { messagesEl.scrollTop = messagesEl.scrollHeight; nearBottom = true; }
 
@@ -404,23 +490,40 @@
 
         if (pushHistory) history.pushState({ userId }, "", "?userId=" + encodeURIComponent(userId));
 
-        messagesEl.innerHTML = '<div class="time-sep">Loading…</div>';
+        // Fresh chat: a top line (loading / start-of-chat note) and the latest 10 messages
+        messagesEl.innerHTML = "";
+        topEl = document.createElement("div");
+        topEl.className = "history-top";
+        topEl.textContent = "Loading…";
+        messagesEl.appendChild(topEl);
         lastShown = null;
+        oldestId = null;
+        hasMore = false;
+        loadingOlder = false;
         const token = ++loadToken;
+
         fetch("/Chat/AdminMessages?userId=" + encodeURIComponent(userId))
             .then(r => { if (!r.ok) throw new Error(); return r.json(); })
             .then(data => {
                 if (token !== loadToken) return;   // switched chats meanwhile
-                messagesEl.innerHTML = "";
-                lastShown = null;
+                hasMore = data.hasMore;
+                oldestId = data.messages.length ? data.messages[0].id : null;
+                const res = build(data.messages, null);
+                messagesEl.appendChild(res.frag);
+                lastShown = res.last;
                 if (!data.messages.length) {
-                    messagesEl.innerHTML = '<div class="placeholder" style="flex:1"><div>No messages yet. Say hi!</div></div>';
+                    const empty = document.createElement("div");
+                    empty.className = "placeholder";
+                    empty.style.flex = "1";
+                    empty.textContent = "No messages yet. Say hi!";
+                    messagesEl.appendChild(empty);
                 }
-                data.messages.forEach(addMessage);
+                updateTop(info.name);
                 scrollToEnd();
+                fillIfShort();
             })
             .catch(() => {
-                if (token === loadToken) messagesEl.innerHTML = '<div class="time-sep">Could not load messages.</div>';
+                if (token === loadToken) topEl.textContent = "Could not load messages.";
             });
 
         updateSendState();
