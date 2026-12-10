@@ -1,7 +1,7 @@
 {
-  "name": "Support Chat",
-  "short_name": "Chat",
-  "description": "Chat with support",
+  "name": "Aliya Gaming Chat Room",
+  "short_name": "Aliya Gaming",
+  "description": "Aliya Gaming Chat Room",
   "start_url": "/Chat/Index",
   "display": "standalone",
   "background_color": "#e5ddd5",
