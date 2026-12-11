@@ -13,9 +13,14 @@
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
 
+        /* Pinned to the screen: no scroll bar, and no bounce or pull-to-refresh when dragging on a phone */
+        html { height: 100%; overflow: hidden; overscroll-behavior: none; }
+
         body {
-            height: 100vh; height: 100dvh;
-            overflow: hidden;           /* no scroll bar: the wheel resizes to fit the screen instead */
+            position: fixed; inset: 0;
+            overflow: hidden;           /* the wheel resizes to fit the screen instead */
+            overscroll-behavior: none;
+            touch-action: manipulation;
             background:
                 radial-gradient(ellipse at 50% 30%, #6a1fb5 0%, #40107d 40%, #1d0646 75%, #0c0226 100%);
             font-family: 'Segoe UI', Arial, sans-serif;
@@ -296,6 +301,9 @@
             c.appendChild(s);
         }
     })();
+
+    // Nothing on this page scrolls; stop older iPhones from dragging/bouncing it
+    document.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 
     // ── Prize data ───────────────────────────────────────────
     const items = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
