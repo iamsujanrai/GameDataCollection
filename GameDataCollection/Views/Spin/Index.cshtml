@@ -7,8 +7,9 @@
 <html lang="en">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Lucky Wheel</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -62,23 +63,6 @@
             padding: 20px 16px 28px;
         }
 
-        /* ── Back ── */
-        .back-btn {
-            position: fixed;
-            top: 14px;
-            left: 14px;
-            z-index: 10;
-            color: #ffd700;
-            background: rgba(255,255,255,.1);
-            border: 1px solid rgba(255,215,0,.3);
-            border-radius: 8px;
-            padding: 6px 12px;
-            font-size: 13px;
-            text-decoration: none;
-            backdrop-filter: blur(6px);
-            transition: background .2s;
-        }
-        .back-btn:hover { background: rgba(255,215,0,.2); color: #ffd700; }
 
         /* ── Title ── */
         .title-wrap { text-align: center; margin-bottom: 6px; }
@@ -229,6 +213,11 @@
 
 @Html.AntiForgeryToken()
 
+<!-- Bottom tabs: Chats · Spin · Profile -->
+@{ ViewData["Tab"] = "spin"; ViewData["TabTheme"] = "dark"; }
+<partial name="_UserTabBar" />
+<style>body { padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }</style>
+
 <!-- Stars -->
 <div class="stars" id="stars"></div>
 
@@ -242,8 +231,6 @@
 <span class="sparkle" style="--sz:16px;--d:2.8s;--delay:2s;top:25%;left:76%;">&#10024;</span>
 <span class="sparkle" style="--sz:26px;--d:5.5s;--delay:.2s;top:62%;left:82%;">&#127881;</span>
 
-<!-- Back -->
-<a href="@Url.Action("Index", "UserDashboard")" class="back-btn">&#8592; Dashboard</a>
 
 <div class="page">
     <!-- Title -->
@@ -628,7 +615,8 @@
 
     // ── Size the canvases to the screen (sharp on retina) ────
     function layout() {
-        const avail = Math.min(window.innerWidth - 36, window.innerHeight - 330);
+        const tabH  = (document.getElementById("ag-tabbar") || {}).offsetHeight || 0;
+        const avail = Math.min(window.innerWidth - 36, window.innerHeight - 330 - tabH);
         S = Math.max(240, Math.min(390, avail));
         dpr = window.devicePixelRatio || 1;
 

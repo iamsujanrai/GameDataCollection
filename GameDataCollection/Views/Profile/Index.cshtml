@@ -1,0 +1,213 @@
+@model GameDataCollection.ViewModels.UserDashboardViewModel
+@{
+    ViewData["Title"] = "Profile";
+    ViewData["Tab"] = "profile";
+    Layout = null;          // Standalone, full-screen like the Messenger app
+    string Utc(DateTime d) => DateTime.SpecifyKind(d, DateTimeKind.Utc).ToString("o");
+    var name = string.IsNullOrWhiteSpace(Model.FullName) ? (Model.Email ?? "Player") : Model.FullName.Trim();
+    var initials = string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpperInvariant(p[0])));
+    var gr = Model.GameRecord;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Aliya Gaming" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/dist/img/AdminLTELogo.png" />
+    <title>Profile - Aliya Gaming</title>
+    <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
+    <style>
+        :root { --blue: #0084ff; --text: #050505; --muted: #65676b; --line: #e4e6eb; --bg: #f0f2f5; }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg); color: var(--text); min-height: 100vh;
+        }
+        button { font: inherit; border: 0; background: none; color: inherit; cursor: pointer; }
+        a { color: inherit; text-decoration: none; }
+
+        .wrap { max-width: 560px; margin: 0 auto; padding: 0 12px; }
+        .top { padding: max(14px, env(safe-area-inset-top)) 4px 6px; }
+        .top h1 { font-size: 26px; font-weight: 800; }
+
+        /* ── Hero ── */
+        .hero { text-align: center; padding: 14px 0 18px; }
+        .avatar {
+            width: 88px; height: 88px; border-radius: 50%; margin: 0 auto 10px;
+            background: linear-gradient(135deg, #0084ff, #a033ff);
+            color: #fff; font-weight: 700; font-size: 32px;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 4px 14px rgba(0,132,255,.3);
+        }
+        .hero h2 { font-size: 22px; font-weight: 700; }
+        .hero p { font-size: 14px; color: var(--muted); margin-top: 2px; word-break: break-all; }
+
+        /* ── Cards & lists ── */
+        .label { font-size: 13px; font-weight: 600; color: var(--muted); margin: 18px 6px 6px; text-transform: uppercase; letter-spacing: .3px; }
+        .card { background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+        .item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 52px; width: 100%; text-align: left; }
+        .item + .item { border-top: 1px solid var(--line); }
+        .item[hidden] { display: none; }
+        .item .ico {
+            width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center; font-size: 16px; color: #fff;
+        }
+        .item .txt { flex: 1; min-width: 0; }
+        .item .txt b { display: block; font-size: 15px; font-weight: 600; }
+        .item .txt small { display: block; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .item .val { font-size: 15px; color: var(--muted); text-align: right; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .item .chev { color: #bcc0c4; font-size: 13px; }
+        a.item:active, button.item:active { background: #f2f3f5; }
+        .danger b { color: #e41e3f; }
+
+        /* ── Spins ── */
+        .spins { display: flex; align-items: center; gap: 14px; padding: 16px; }
+        .spins .count {
+            width: 64px; height: 64px; border-radius: 50%; flex-shrink: 0;
+            background: linear-gradient(180deg, #fff6b0, #ffd23f 45%, #ffa400);
+            color: #6a2a00; font-size: 26px; font-weight: 900;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .spins .count.zero { background: #e4e6eb; color: var(--muted); }
+        .spins .txt { flex: 1; min-width: 0; }
+        .spins .txt b { font-size: 16px; display: block; }
+        .spins .txt small { font-size: 13px; color: var(--muted); }
+        .spin-btn {
+            background: var(--blue); color: #fff; font-weight: 700; font-size: 14px;
+            padding: 9px 16px; border-radius: 20px; white-space: nowrap;
+        }
+        .empty { padding: 18px; text-align: center; color: var(--muted); font-size: 14px; }
+        .more { display: block; width: 100%; padding: 12px; color: var(--blue); font-weight: 600; font-size: 14px; border-top: 1px solid var(--line); }
+        .bottom-gap { height: 24px; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="top"><h1>Profile</h1></div>
+
+    <div class="hero">
+        <div class="avatar">@(string.IsNullOrEmpty(initials) ? "?" : initials)</div>
+        <h2>@name</h2>
+        @if (!string.IsNullOrEmpty(Model.FullName))
+        {
+            <p>@Model.Email</p>
+        }
+    </div>
+
+    <!-- Spins -->
+    <div class="card">
+        <div class="spins">
+            <div class="count@(Model.SpinsRemainingToday == 0 ? " zero" : "")">@Model.SpinsRemainingToday</div>
+            <div class="txt">
+                <b>@Model.SpinsRemainingToday spin@(Model.SpinsRemainingToday == 1 ? "" : "s") left</b>
+                @if (Model.SpinsRemainingToday > 0 && Model.GrantedSpinsRemaining > 0)
+                {
+                    <small>@Model.FreeSpinsRemaining free + @Model.GrantedSpinsRemaining bonus</small>
+                }
+                else if (Model.SpinsRemainingToday == 0 && Model.NextSpinAvailableAt.HasValue)
+                {
+                    <small>Next spin <span class="local-time" data-utc="@Utc(Model.NextSpinAvailableAt.Value)"></span></small>
+                }
+                else if (Model.SpinsRemainingToday == 0)
+                {
+                    <small>No spins right now</small>
+                }
+                else
+                {
+                    <small>Try your luck today</small>
+                }
+            </div>
+            @if (Model.SpinsRemainingToday > 0)
+            {
+                <a class="spin-btn" href="/Spin/Index">Spin now</a>
+            }
+        </div>
+    </div>
+
+    <!-- Game account -->
+    <div class="label">Game account</div>
+    <div class="card">
+        @if (gr != null)
+        {
+            <div class="item"><span class="ico" style="background:#a033ff"><i class="fas fa-gamepad"></i></span><span class="txt"><b>Game</b></span><span class="val">@(gr.Game?.Name ?? "—")</span></div>
+            <div class="item"><span class="ico" style="background:#0084ff"><i class="fas fa-id-badge"></i></span><span class="txt"><b>Game ID</b></span><span class="val">@(string.IsNullOrEmpty(gr.GameUserId) ? "—" : gr.GameUserId)</span></div>
+            <div class="item"><span class="ico" style="background:#31a24c"><i class="fas fa-map-marker-alt"></i></span><span class="txt"><b>State</b></span><span class="val">@(gr.State?.Name ?? "—")</span></div>
+            <div class="item"><span class="ico" style="background:#f7b928"><i class="fas fa-phone"></i></span><span class="txt"><b>Phone</b></span><span class="val">@(string.IsNullOrEmpty(gr.PhoneNumber) ? "—" : gr.PhoneNumber)</span></div>
+            <div class="item"><span class="ico" style="background:#65676b"><i class="fas fa-calendar-alt"></i></span><span class="txt"><b>Member since</b></span><span class="val">@gr.CreatedDateTime.ToString("MMM d, yyyy")</span></div>
+        }
+        else
+        {
+            <div class="empty"><i class="fas fa-info-circle"></i> No game account is linked to your email yet.</div>
+        }
+    </div>
+
+    <!-- Recent wins -->
+    <div class="label">Recent wins</div>
+    <div class="card" id="wins">
+        @if (Model.SpinHistory.Any())
+        {
+            var i = 0;
+            foreach (var spin in Model.SpinHistory)
+            {
+                <div class="item@(i >= 5 ? " extra" : "")" @(i >= 5 ? "hidden" : "")>
+                    <span class="ico" style="background:#ffa400"><i class="fas fa-gift"></i></span>
+                    <span class="txt"><b>@spin.PrizeLabel</b><small class="local-time" data-utc="@Utc(spin.SpunAt)"></small></span>
+                </div>
+                i++;
+            }
+            if (Model.SpinHistory.Count > 5)
+            {
+                <button class="more" id="show-more" type="button">See all @Model.SpinHistory.Count</button>
+            }
+        }
+        else
+        {
+            <div class="empty">No spins yet. <a href="/Spin/Index" style="color:var(--blue);font-weight:600;">Spin the wheel</a> to win prizes!</div>
+        }
+    </div>
+
+    <!-- Settings -->
+    <div class="label">Settings</div>
+    <div class="card">
+        <a class="item" href="/UserDashboard/Index">
+            <span class="ico" style="background:#0084ff"><i class="fas fa-th-large"></i></span>
+            <span class="txt"><b>Dashboard</b></span><i class="fas fa-chevron-right chev"></i>
+        </a>
+        <a class="item" href="/UserDashboard/ChangePassword">
+            <span class="ico" style="background:#65676b"><i class="fas fa-key"></i></span>
+            <span class="txt"><b>Change password</b></span><i class="fas fa-chevron-right chev"></i>
+        </a>
+        <form method="post" action="/Account/Logout">
+            @Html.AntiForgeryToken()
+            <button class="item danger" type="submit">
+                <span class="ico" style="background:#e41e3f"><i class="fas fa-sign-out-alt"></i></span>
+                <span class="txt"><b>Log out</b></span>
+            </button>
+        </form>
+    </div>
+    <div class="bottom-gap"></div>
+</div>
+
+<div class="ag-tabbar-space"></div>
+<partial name="_UserTabBar" />
+
+<script>
+    // Dates come from the server in UTC; show them in the phone's own time zone
+    document.querySelectorAll(".local-time").forEach(function (el) {
+        var d = new Date(el.dataset.utc);
+        if (isNaN(d)) return;
+        el.textContent = d.toLocaleDateString([], { month: "short", day: "numeric", year: d.getFullYear() !== new Date().getFullYear() ? "numeric" : undefined })
+            + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    });
+    var more = document.getElementById("show-more");
+    if (more) more.addEventListener("click", function () {
+        document.querySelectorAll("#wins .extra").forEach(function (el) { el.hidden = false; });
+        more.remove();
+    });
+</script>
+</body>
+</html>

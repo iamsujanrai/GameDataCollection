@@ -1,0 +1,68 @@
+@*
+    Messenger-style bottom tab bar for the user's full-screen pages.
+    Set ViewData["Tab"] to "chats", "spin" or "profile" before rendering.
+    Set ViewData["TabTheme"] = "dark" on dark pages.
+*@
+@{
+    var tab = ViewData["Tab"] as string ?? "";
+    var dark = (ViewData["TabTheme"] as string) == "dark";
+}
+<style>
+    .ag-tabbar {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+        display: flex; justify-content: space-around;
+        height: calc(56px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        background: rgba(255,255,255,.97);
+        border-top: 1px solid #e4e6eb;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    }
+    .ag-tabbar.dark { background: rgba(20,6,48,.92); border-top-color: rgba(255,255,255,.12); }
+    .ag-tab {
+        flex: 1; max-width: 160px;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+        color: #8a8d91; text-decoration: none; font-size: 11px; font-weight: 600;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .ag-tabbar.dark .ag-tab { color: rgba(255,255,255,.55); }
+    .ag-tab i { font-size: 21px; position: relative; }
+    .ag-tab.active, .ag-tab:hover { color: #0084ff; text-decoration: none; }
+    .ag-tabbar.dark .ag-tab.active, .ag-tabbar.dark .ag-tab:hover { color: #ffd700; }
+    .ag-tab-badge {
+        position: absolute; top: -6px; left: 13px;
+        min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+        background: #e41e3f; color: #fff; font: 700 11px/18px -apple-system, "Segoe UI", Arial, sans-serif;
+        text-align: center; border: 2px solid #fff; box-sizing: content-box;
+    }
+    .ag-tabbar.dark .ag-tab-badge { border-color: #140630; }
+    /* Leave room for the bar */
+    .ag-tabbar-space { height: calc(56px + env(safe-area-inset-bottom, 0px)); flex-shrink: 0; }
+</style>
+<nav class="ag-tabbar@(dark ? " dark" : "")" id="ag-tabbar" aria-label="Main">
+    <a class="ag-tab@(tab == "chats" ? " active" : "")" href="/Chat/Index" @(tab == "chats" ? "aria-current=page" : "")>
+        <i class="fas fa-comment-dots"><span class="ag-tab-badge" id="ag-tab-badge" style="display:none;"></span></i>
+        <span>Chats</span>
+    </a>
+    <a class="ag-tab@(tab == "spin" ? " active" : "")" href="/Spin/Index" @(tab == "spin" ? "aria-current=page" : "")>
+        <i class="fas fa-dharmachakra"></i>
+        <span>Spin</span>
+    </a>
+    <a class="ag-tab@(tab == "profile" ? " active" : "")" href="/Profile/Index" @(tab == "profile" ? "aria-current=page" : "")>
+        <i class="fas fa-user-circle"></i>
+        <span>Profile</span>
+    </a>
+</nav>
+@if (tab != "chats")
+{
+    <script>
+        // Unread messages from the chat room, shown on the Chats tab
+        fetch("/Chat/UnreadCount", { credentials: "same-origin" })
+            .then(function (r) { return r.ok ? r.json() : 0; })
+            .then(function (n) {
+                var b = document.getElementById("ag-tab-badge");
+                if (b && n > 0) { b.textContent = n > 99 ? "99+" : n; b.style.display = ""; }
+            })
+            .catch(function () { });
+    </script>
+}
