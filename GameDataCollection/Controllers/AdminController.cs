@@ -13,6 +13,8 @@ using System.ComponentModel;
 using System.Security.Claims;
 using AspNetCoreHero.ToastNotification.Abstractions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.SignalR;
+using GameDataCollection.Hubs;
 
 namespace GameDataCollection.Controllers
 {
@@ -389,6 +391,14 @@ namespace GameDataCollection.Controllers
             await _db.SaveChangesAsync();
 
             var user = await _userManager.FindByIdAsync(vm.UserId);
+            // Update the count on the user's open Spin page right away
+            try
+            {
+                var hub = HttpContext.RequestServices.GetRequiredService<IHubContext<ChatHub>>();
+                await hub.Clients.User(vm.UserId).SendAsync("SpinsUpdated");
+            }
+            catch { /* the grant is saved; the page also refreshes on its own */ }
+
             _notyf.Success($"Granted {vm.SpinsToGrant} spin(s) to {user?.FullName ?? user?.Email}.");
             return RedirectToAction(nameof(GrantSpins));
         }

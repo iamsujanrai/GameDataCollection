@@ -19,7 +19,34 @@ namespace GameDataCollection.Controllers
         public async Task<IActionResult> Index()
         {
             var prizes = await _spinService.GetActiveSpinPrizesAsync();
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId != null)
+                ViewBag.SpinStatus = await GetStatusAsync(userId);
             return View(prizes);
+        }
+
+        /// <summary>How many spins the user can use right now; the spin page polls this after a grant or a spin.</summary>
+        [HttpGet]
+        public async Task<IActionResult> Status()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null)
+                return Unauthorized();
+            return Json(await GetStatusAsync(userId));
+        }
+
+        private async Task<object> GetStatusAsync(string userId)
+        {
+            var (free, granted) = await _spinService.GetSpinsRemainingAsync(userId);
+            int total = free + granted;
+            DateTime? nextAt = total == 0 ? await _spinService.GetNextSpinAvailableAtAsync(userId) : null;
+            return new
+            {
+                total,
+                free,
+                granted,
+                nextFreeSpinAtUtc = nextAt.HasValue ? DateTime.SpecifyKind(nextAt.Value, DateTimeKind.Utc) : (DateTime?)null
+            };
         }
 
         [HttpPost]

@@ -213,6 +213,32 @@
             text-shadow: 0 0 12px rgba(255,215,0,.6);
         }
         #winner.error { color: #ff6b6b; text-shadow: none; }
+
+        /* ── Spins available ── */
+        .spins-pill {
+            display: inline-flex; align-items: center; gap: 8px;
+            margin: 10px 0 14px; padding: 6px 14px 6px 8px;
+            border-radius: 999px;
+            background: rgba(255,255,255,.08);
+            border: 1px solid rgba(255,215,0,.35);
+            color: #fff; font-size: 14px; line-height: 1.2;
+            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        }
+        .spins-pill .num {
+            min-width: 30px; height: 30px; padding: 0 8px; border-radius: 15px;
+            background: linear-gradient(180deg, #fff6b0 0%, #ffd23f 45%, #ffa400 100%);
+            color: #6a2a00; font-weight: 900; font-size: 16px;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .spins-pill.empty .num { background: rgba(255,255,255,.18); color: rgba(255,255,255,.75); }
+        .spins-pill .txt { text-align: left; }
+        .spins-pill .txt b { display: block; font-weight: 700; }
+        .spins-pill .txt small { display: block; font-size: 11px; color: rgba(255,255,255,.6); }
+        .spins-pill.bump { animation: bump .6s ease; }
+        @@keyframes bump {
+            0%,100% { transform: scale(1); }
+            40%     { transform: scale(1.12); box-shadow: 0 0 22px rgba(255,215,0,.65); }
+        }
     </style>
 </head>
 <body>
@@ -244,6 +270,10 @@
         <div class="lucky-label">&#9733; Try Your Luck &#9733;</div>
         <div class="lucky-title">Lucky Wheel</div>
         <div class="subtitle">Spin the wheel and win amazing prizes every day!</div>
+        <div class="spins-pill" id="spinsPill" aria-live="polite">
+            <span class="num" id="spinsNum">–</span>
+            <span class="txt"><b id="spinsTitle">Spins available</b><small id="spinsSub"></small></span>
+        </div>
     </div>
 
     <!-- Wheel -->
@@ -283,6 +313,7 @@
     </div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
 <script>
     // ── Background stars ─────────────────────────────────────
     (function () {
@@ -693,16 +724,20 @@
                 winnerEl.textContent = data.message || 'Spin failed.';
                 winnerEl.className   = 'error';
                 statusEl.textContent = '';
-                isSpinning = false; spinBtn.disabled = false;
+                isSpinning = false; syncSpinButton();
+                refreshSpins();
                 return;
             }
         } catch {
             winnerEl.textContent = 'Network error. Please try again.';
             winnerEl.className   = 'error';
             statusEl.textContent = '';
-            isSpinning = false; spinBtn.disabled = false;
+            isSpinning = false; syncSpinButton();
             return;
         }
+
+        // The spin is used up on the server; show the new count while the wheel turns
+        refreshSpins(false);
 
         // Land the winning slice under the pointer
         const sliceAngle   = 360 / segments.length;
@@ -722,11 +757,105 @@
             winnerEl.textContent = isWin ? `You won: ${data.prizeLabel}!` : `${data.prizeLabel}`;
             winnerEl.className   = '';
             isSpinning = false;
-            spinBtn.disabled = false;
+            syncSpinButton();
         }, 5200);
     }
 
+    // ── Spins available (live) ───────────────────────────────
+    let spinStatus = @Html.Raw(System.Text.Json.JsonSerializer.Serialize((object?)ViewBag.SpinStatus));
+    let countdownTimer = null;
+
+    function syncSpinButton() {
+        spinBtn.disabled = isSpinning || (spinStatus != null && spinStatus.total <= 0);
+    }
+
+    function untilText(ms) {
+        const m = Math.max(1, Math.ceil(ms / 60000));
+        if (m < 60) return m + 'm';
+        const h = Math.floor(m / 60);
+        return h + 'h ' + (m % 60) + 'm';
+    }
+
+    function renderSpins(bump) {
+        if (!spinStatus) return;
+        const pill = document.getElementById('spinsPill');
+        const n = spinStatus.total;
+        document.getElementById('spinsNum').textContent = n;
+        pill.classList.toggle('empty', n <= 0);
+        clearInterval(countdownTimer);
+
+        const title = document.getElementById('spinsTitle');
+        const sub   = document.getElementById('spinsSub');
+        if (n > 0) {
+            title.textContent = n === 1 ? 'Spin available' : 'Spins available';
+            const parts = [];
+            if (spinStatus.free > 0) parts.push(spinStatus.free + ' free');
+            if (spinStatus.granted > 0) parts.push(spinStatus.granted + ' bonus');
+            sub.textContent = parts.join(' · ');
+        } else {
+            title.textContent = 'No spins left';
+            const next = spinStatus.nextFreeSpinAtUtc ? new Date(spinStatus.nextFreeSpinAtUtc) : null;
+            if (next && !isNaN(next)) {
+                const tick = () => {
+                    const left = next - Date.now();
+                    if (left <= 0) { clearInterval(countdownTimer); sub.textContent = 'Free spin ready!'; refreshSpins(); return; }
+                    sub.textContent = 'Next free spin in ' + untilText(left);
+                };
+                tick();
+                countdownTimer = setInterval(tick, 30000);
+            } else {
+                sub.textContent = 'Check back soon';
+            }
+        }
+
+        // The hint under SPIN matches whether a spin is available
+        const tapHint = 'Tap SPIN to try your luck!', waitHint = 'Come back when your next spin is ready.';
+        if (!isSpinning && n <= 0 && statusEl.textContent === tapHint) statusEl.textContent = waitHint;
+        if (!isSpinning && n > 0 && statusEl.textContent === waitHint) statusEl.textContent = tapHint;
+
+        if (bump) {
+            pill.classList.remove('bump');
+            void pill.offsetWidth;            // restart the animation
+            pill.classList.add('bump');
+        }
+        syncSpinButton();
+    }
+
+    let refreshing = null;
+    function refreshSpins(announce = true) {
+        if (refreshing) return refreshing;
+        const before = spinStatus ? spinStatus.total : null;
+        refreshing = fetch('/Spin/Status', { credentials: 'same-origin', cache: 'no-store' })
+            .then(r => r.ok ? r.json() : null)
+            .then(s => {
+                if (!s) return;
+                spinStatus = s;
+                const gained = before != null && s.total > before;
+                renderSpins(gained);
+                if (gained && announce && !isSpinning) {
+                    const added = s.total - before;
+                    statusEl.textContent = `🎁 You got ${added} bonus spin${added === 1 ? '' : 's'}!`;
+                    winnerEl.textContent = '';
+                }
+            })
+            .catch(() => { })
+            .finally(() => { refreshing = null; });
+        return refreshing;
+    }
+
+    // An admin granting spins pushes "SpinsUpdated" straight to this page
+    if (window.signalR) {
+        const conn = new signalR.HubConnectionBuilder().withUrl('/chatHub').withAutomaticReconnect().build();
+        conn.on('SpinsUpdated', () => refreshSpins());
+        conn.onreconnected(() => refreshSpins());
+        conn.start().catch(() => { });
+    }
+    // Also catch up whenever the user comes back to the page
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshSpins(); });
+    window.addEventListener('pageshow', e => { if (e.persisted) refreshSpins(); });
+
     spinBtn.addEventListener('click', spin);
+    renderSpins(false);
     layout();
 </script>
 </body>
