@@ -14,11 +14,11 @@
         * { box-sizing: border-box; margin: 0; padding: 0; }
 
         body {
-            min-height: 100dvh;
+            height: 100vh; height: 100dvh;
+            overflow: hidden;           /* no scroll bar: the wheel resizes to fit the screen instead */
             background:
                 radial-gradient(ellipse at 50% 30%, #6a1fb5 0%, #40107d 40%, #1d0646 75%, #0c0226 100%);
             font-family: 'Segoe UI', Arial, sans-serif;
-            overflow-x: hidden;
             display: flex;
             flex-direction: column;
         }
@@ -56,6 +56,7 @@
             position: relative;
             z-index: 1;
             flex: 1;
+            min-height: 0;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -622,6 +623,17 @@
 
         stage.style.width  = S + 'px';
         stage.style.height = S + 'px';
+
+        // The page never scrolls: if everything doesn't fit on a short screen, shrink the wheel until it does
+        const page = document.querySelector('.page');
+        page.style.justifyContent = "flex-start";      // measure from the top so the overflow is counted in full
+        const over = page.scrollHeight - page.clientHeight;
+        page.style.justifyContent = "";
+        if (over > 0) {
+            S = Math.max(160, S - over);
+            stage.style.width  = S + 'px';
+            stage.style.height = S + 'px';
+        }
 
         for (const cv of [wheelCv, frameCv]) {
             cv.width  = Math.round(S * dpr);
