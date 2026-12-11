@@ -1,7 +1,6 @@
-@model List<GameDataCollection.Models.ChatMessage>
 @{
-    ViewData["Title"] = "Messages";
-    Layout = null;          // Standalone — no sidebar
+    ViewData["Title"] = "Aliya Gaming Chat Room";
+    Layout = null;          // Standalone, full-screen like the Messenger app
     string userId  = ViewBag.UserId;
     string adminId = ViewBag.AdminId;
 }
@@ -9,410 +8,497 @@
 <html lang="en">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-    <meta name="theme-color" content="#007bff" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Aliya Gaming" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/dist/img/AdminLTELogo.png" />
-    <title>Messages</title>
+    <title>Aliya Gaming Chat Room</title>
     <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-
+        :root {
+            --blue: #0084ff;
+            --theirs: #e9e9eb;
+            --text: #050505;
+            --muted: #65676b;
+            --line: #e4e6eb;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        html, body { height: 100%; }
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background: #e5ddd5;
-            height: 100dvh;
-            display: flex;
-            flex-direction: column;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: #fff;
+            color: var(--text);
+            height: 100vh; height: 100dvh;
+            display: flex; flex-direction: column;
             overflow: hidden;
         }
+        button { font: inherit; border: 0; background: none; color: inherit; cursor: pointer; }
 
         /* ── Header ── */
         .chat-header {
-            background: #007bff;
-            color: #fff;
-            padding: 10px 14px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            box-shadow: 0 2px 6px rgba(0,0,0,.25);
+            display: flex; align-items: center; gap: 10px;
+            padding: 8px 12px;
+            padding-top: max(8px, env(safe-area-inset-top));
+            background: #fff;
+            border-bottom: 1px solid var(--line);
+            box-shadow: 0 1px 3px rgba(0,0,0,.05);
             flex-shrink: 0;
-            padding-top: max(10px, env(safe-area-inset-top));
         }
-        .chat-header .back-btn {
-            color: #fff;
-            font-size: 20px;
-            text-decoration: none;
-            display: flex;
-            align-items: center;
-        }
+        .back-btn { color: var(--blue); font-size: 22px; padding: 6px 6px 6px 2px; display: flex; text-decoration: none; }
+        .head-avatar { position: relative; flex-shrink: 0; }
         .avatar {
-            width: 40px; height: 40px;
-            border-radius: 50%;
-            background: rgba(255,255,255,.3);
+            width: 40px; height: 40px; border-radius: 50%;
+            background: linear-gradient(135deg, #0084ff, #a033ff);
+            color: #fff; font-weight: 700; font-size: 15px;
             display: flex; align-items: center; justify-content: center;
-            font-size: 18px;
         }
-        .chat-header .info { flex: 1; }
-        .chat-header .info h2 { font-size: 16px; font-weight: 600; }
-        .chat-header .info small { font-size: 12px; opacity: .85; }
+        .avatar.sm { width: 28px; height: 28px; font-size: 11px; }
+        .online-dot {
+            position: absolute; right: 0; bottom: 0; width: 12px; height: 12px; border-radius: 50%;
+            background: #31a24c; border: 2px solid #fff;
+        }
+        .head-info { flex: 1; min-width: 0; }
+        .head-info h1 { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .head-info small { font-size: 12px; color: var(--muted); display: block; }
+        .head-btn { color: var(--blue); font-size: 18px; width: 36px; height: 36px; border-radius: 50%; display: none; align-items: center; justify-content: center; }
+        .head-btn:hover { background: #f0f2f5; }
 
-        /* Install button (shown when PWA is installable) */
-        #install-btn {
-            display: none;
-            background: rgba(255,255,255,.2);
-            border: 1px solid rgba(255,255,255,.5);
-            color: #fff;
-            border-radius: 20px;
-            padding: 4px 10px;
-            font-size: 12px;
-            cursor: pointer;
-            white-space: nowrap;
-        }
+        #chat-push-bar { padding: 8px 10px 0; flex-shrink: 0; }
 
-        /* ── Messages area ── */
-        .chat-messages {
-            flex: 1;
-            overflow-y: auto;
-            padding: 12px 10px;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
+        /* ── Messages ── */
+        .messages {
+            flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+            padding: 4px 10px 8px; display: flex; flex-direction: column;
+            position: relative;      /* rows' offsetTop is measured from here */
+            overflow-anchor: none;   /* we keep the scroll position ourselves when older messages load */
         }
+        .history-top { min-height: 28px; text-align: center; font-size: 12px; color: var(--muted); padding: 6px 0; flex-shrink: 0; }
+        .intro { text-align: center; padding: 18px 12px 8px; }
+        .intro .avatar { width: 72px; height: 72px; font-size: 26px; margin: 0 auto 8px; }
+        .intro h2 { font-size: 18px; font-weight: 700; }
+        .intro p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+        .time-sep { text-align: center; font-size: 11px; color: var(--muted); margin: 14px 0 6px; font-weight: 600; text-transform: uppercase; letter-spacing: .2px; }
 
-        .msg-row {
-            display: flex;
-            margin-bottom: 2px;
-        }
-        .msg-row.mine  { justify-content: flex-end; }
-        .msg-row.theirs { justify-content: flex-start; }
+        .row { display: flex; align-items: flex-end; gap: 6px; margin-top: 8px; }
+        .row.cont { margin-top: 2px; }
+        .row.mine { justify-content: flex-end; }
+        .row .face { width: 28px; flex-shrink: 0; }
+        .row .face .avatar { visibility: hidden; }
+        .row.tail .face .avatar { visibility: visible; }
+        .row .stack { display: flex; flex-direction: column; gap: 2px; max-width: 75%; min-width: 0; }
+        .row.mine .stack { align-items: flex-end; }
 
         .bubble {
-            max-width: 72%;
-            padding: 8px 12px;
-            border-radius: 18px;
-            font-size: 14px;
-            line-height: 1.45;
-            word-break: break-word;
-            position: relative;
+            padding: 8px 12px; border-radius: 18px;
+            font-size: 15px; line-height: 1.35; white-space: pre-wrap; word-break: break-word;
         }
-        .mine  .bubble {
-            background: #dcf8c6;
-            border-bottom-right-radius: 4px;
-            color: #111;
-        }
-        .theirs .bubble {
-            background: #fff;
-            border-bottom-left-radius: 4px;
-            color: #111;
-            box-shadow: 0 1px 2px rgba(0,0,0,.12);
-        }
-        .bubble img {
-            max-width: 220px; max-height: 220px;
-            border-radius: 10px; display: block;
-            cursor: pointer;
-        }
-        .bubble .ts {
-            font-size: 11px;
-            color: #888;
-            text-align: right;
-            margin-top: 3px;
-        }
+        .row.mine .bubble { background: var(--blue); color: #fff; }
+        .row.theirs .bubble { background: var(--theirs); color: var(--text); }
+        /* Grouped bubbles get a tighter corner on the joined side, like Messenger */
+        .row.mine.cont .stack > :first-child { border-top-right-radius: 4px; }
+        .row.mine:not(.tail) .stack > :last-child { border-bottom-right-radius: 4px; }
+        .row.theirs.cont .stack > :first-child { border-top-left-radius: 4px; }
+        .row.theirs:not(.tail) .stack > :last-child { border-bottom-left-radius: 4px; }
+        .bubble.photo { padding: 0; background: transparent !important; overflow: hidden; }
+        .bubble.photo img { display: block; max-width: min(240px, 100%); max-height: 300px; border-radius: inherit; cursor: zoom-in; }
+        .bubble.big { background: transparent !important; font-size: 40px; line-height: 1.1; padding: 2px 0; }
+        .row.pending .stack { opacity: .55; }
+        .status { font-size: 11px; color: var(--muted); margin-top: 2px; text-align: right; }
 
-        /* Date divider */
-        .date-divider {
-            text-align: center;
-            margin: 10px 0 6px;
-        }
-        .date-divider span {
-            background: rgba(0,0,0,.15);
-            color: #555;
-            font-size: 11px;
-            padding: 3px 10px;
-            border-radius: 10px;
-        }
-
-        /* ── Input bar ── */
-        .chat-input-bar {
-            background: #f0f0f0;
-            padding: 8px 10px;
-            display: flex;
-            align-items: flex-end;
-            gap: 8px;
-            flex-shrink: 0;
+        /* ── Composer ── */
+        .composer {
+            flex-shrink: 0; background: #fff;
+            padding: 6px 8px;
             padding-bottom: max(8px, env(safe-area-inset-bottom));
         }
-        #image-preview-wrap {
-            display: none;
-            padding: 6px 10px;
-            background: #f0f0f0;
-            border-top: 1px solid #ddd;
-            flex-shrink: 0;
+        .pending-photo { position: relative; width: max-content; margin: 2px 0 8px 44px; }
+        .pending-photo img { max-height: 80px; max-width: 140px; border-radius: 12px; display: block; }
+        .pending-photo button {
+            position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; border-radius: 50%;
+            background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); font-size: 15px; line-height: 1;
         }
-        #image-preview-wrap img { max-height: 70px; border-radius: 8px; }
-        #image-preview-wrap .cancel-img {
-            background: #dc3545; color: #fff;
-            border: none; border-radius: 50%;
-            width: 22px; height: 22px;
-            font-size: 12px; cursor: pointer;
-            vertical-align: top; margin-left: 6px;
+        .composer-row { display: flex; align-items: flex-end; gap: 6px; }
+        .icon-btn {
+            color: var(--blue); font-size: 22px; width: 38px; height: 38px; border-radius: 50%;
+            display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
         }
-
-        .attach-btn, .send-btn {
-            background: none; border: none;
-            color: #555; font-size: 22px;
-            cursor: pointer; padding: 4px;
-            flex-shrink: 0; line-height: 1;
-        }
-        .send-btn { color: #007bff; }
-        .send-btn:disabled { color: #aaa; }
-
+        .icon-btn:active { background: #f0f2f5; }
+        .icon-btn:disabled { opacity: .4; cursor: default; }
         #msg-input {
-            flex: 1;
-            border: none;
-            border-radius: 22px;
-            padding: 9px 14px;
-            font-size: 15px;
-            background: #fff;
-            outline: none;
-            resize: none;
-            max-height: 120px;
-            min-height: 40px;
-            line-height: 1.4;
-            box-shadow: 0 1px 3px rgba(0,0,0,.1);
+            flex: 1; resize: none; border: 0; outline: none;
+            background: #f0f2f5; border-radius: 20px;
+            padding: 9px 14px; font: inherit; font-size: 16px; line-height: 1.3;
+            min-height: 38px; max-height: 120px;
         }
+        .composer-error { color: #d93025; font-size: 13px; margin: 4px 0 0 44px; }
 
-        /* Lightbox */
-        #lightbox {
-            display: none; position: fixed; inset: 0;
-            background: rgba(0,0,0,.9); z-index: 9999;
-            align-items: center; justify-content: center;
-        }
+        /* ── Lightbox ── */
+        #lightbox { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 50; align-items: center; justify-content: center; }
         #lightbox.open { display: flex; }
-        #lightbox img { max-width: 95vw; max-height: 90vh; border-radius: 6px; }
-        #lightbox .close-lb {
-            position: absolute; top: 14px; right: 18px;
-            color: #fff; font-size: 28px; cursor: pointer;
-        }
-
-        /* Typing indicator */
-        .typing-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #aaa; margin: 0 2px; animation: bounce .9s infinite; }
-        .typing-dot:nth-child(2) { animation-delay: .2s; }
-        .typing-dot:nth-child(3) { animation-delay: .4s; }
-        @@keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
+        #lightbox img { max-width: 96vw; max-height: 90vh; border-radius: 6px; }
+        #lightbox .close-lb { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 18px; color: #fff; font-size: 30px; }
     </style>
 </head>
 <body>
 
-<!-- Lightbox -->
-<div id="lightbox"><span class="close-lb">&times;</span><img id="lb-img" /></div>
-
 <!-- Header -->
-<div class="chat-header">
-    <a href="/UserDashboard/Index" class="back-btn" title="Back to Dashboard">
-        <i class="fas fa-arrow-left"></i>
-    </a>
-    <div class="avatar"><i class="fas fa-headset"></i></div>
-    <div class="info">
-        <h2>Aliya Gaming Chat Room</h2>
-        <small>We typically reply within minutes</small>
+<header class="chat-header">
+    <a href="/UserDashboard/Index" class="back-btn" title="Back" aria-label="Back to dashboard"><i class="fas fa-chevron-left"></i></a>
+    <div class="head-avatar">
+        <div class="avatar">AG</div>
+        <span class="online-dot"></span>
     </div>
-    <button id="install-btn" title="Install app"><i class="fas fa-download"></i> Install</button>
-</div>
+    <div class="head-info">
+        <h1>Aliya Gaming Chat Room</h1>
+        <small>Typically replies within minutes</small>
+    </div>
+    <button class="head-btn" id="install-btn" title="Install app" aria-label="Install app"><i class="fas fa-download"></i></button>
+</header>
 
 <!-- Turn on phone notifications -->
 @Html.AntiForgeryToken()
-<div id="chat-push-bar" style="display:none;padding:8px 10px 0;flex-shrink:0;"></div>
-
-<!-- Image preview (above input) -->
-<div id="image-preview-wrap">
-    <img id="image-preview" src="" alt="preview" />
-    <button class="cancel-img" id="cancel-image">&times;</button>
-</div>
+<div id="chat-push-bar" style="display:none;"></div>
 
 <!-- Messages -->
-<div class="chat-messages" id="chat-box">
-    @{
-        DateTime? lastDate = null;
-    }
-    @foreach (var msg in Model)
-    {
-        var msgDate = msg.SentAt.ToLocalTime().Date;
-        if (lastDate == null || lastDate != msgDate)
-        {
-            var label = msgDate == DateTime.Today ? "Today"
-                      : msgDate == DateTime.Today.AddDays(-1) ? "Yesterday"
-                      : msgDate.ToString("MMM dd, yyyy");
-            <div class="date-divider"><span>@label</span></div>
-            lastDate = msgDate;
-        }
-        bool isMine = msg.SenderId == userId;
-        <div class="msg-row @(isMine ? "mine" : "theirs")">
-            <div class="bubble">
-                @if (!string.IsNullOrEmpty(msg.ImagePath))
-                {
-                    <img src="@msg.ImagePath" data-src="@msg.ImagePath" class="chat-img" />
-                }
-                @if (!string.IsNullOrEmpty(msg.Message))
-                {
-                    <div>@msg.Message</div>
-                }
-                <div class="ts">@msg.SentAt.ToLocalTime().ToString("hh:mm tt")</div>
-            </div>
-        </div>
-    }
-    <div id="chat-end"></div>
+<main class="messages" id="messages"></main>
+
+<!-- Composer -->
+<div class="composer">
+    <div class="pending-photo" id="pending-photo" style="display:none;">
+        <img alt="Photo to send" />
+        <button type="button" id="pending-cancel" aria-label="Remove photo">&times;</button>
+    </div>
+    <div class="composer-row">
+        <label class="icon-btn" title="Send a photo" aria-label="Send a photo">
+            <i class="fas fa-image"></i>
+            <input type="file" id="photo-input" accept="image/*" style="display:none;" />
+        </label>
+        <textarea id="msg-input" rows="1" placeholder="Aa" maxlength="1000"></textarea>
+        <button class="icon-btn" id="send-btn" aria-label="Send a like"><i class="fas fa-thumbs-up"></i></button>
+    </div>
+    <div class="composer-error" id="composer-error" style="display:none;"></div>
 </div>
 
-<!-- Input bar -->
-<div class="chat-input-bar">
-    <label class="attach-btn" title="Send image">
-        <i class="fas fa-image"></i>
-        <input type="file" id="img-file" accept="image/*" style="display:none" />
-    </label>
-    <textarea id="msg-input" placeholder="Type a message..." rows="1"></textarea>
-    <button class="send-btn" id="send-btn" disabled>
-        <i class="fas fa-paper-plane"></i>
-    </button>
-</div>
+<!-- Lightbox -->
+<div id="lightbox"><button class="close-lb" aria-label="Close">&times;</button><img alt="" /></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
 <script>
 (function () {
-    const myUserId = "@userId";
-    const adminId  = "@adminId";
-    let pendingImagePath = null;
+    const myId    = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(userId));
+    const adminId = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(adminId));
+    const $ = id => document.getElementById(id);
+    const messagesEl = $("messages"), input = $("msg-input"), sendBtn = $("send-btn"), errorEl = $("composer-error");
 
-    // ── SignalR ───────────────────────────────────────────────────────────
-    const conn = new signalR.HubConnectionBuilder()
-        .withUrl("/chatHub")
-        .withAutomaticReconnect()
-        .build();
-
-    conn.on("ReceiveMessage", function (msg) {
-        appendMessage(msg);
-        scrollToBottom();
-        if (msg.senderId !== myUserId) conn.invoke("MarkRead", msg.senderId).catch(() => {});
-    });
-
-    conn.start().then(() => conn.invoke("MarkRead", adminId).catch(() => {})).catch(console.error);
-
-    // ── Send ──────────────────────────────────────────────────────────────
-    const input    = document.getElementById("msg-input");
-    const sendBtn  = document.getElementById("send-btn");
-
-    input.addEventListener("input", function () {
-        this.style.height = "auto";
-        this.style.height = Math.min(this.scrollHeight, 120) + "px";
-        sendBtn.disabled = !this.value.trim() && !pendingImagePath;
-    });
-    input.addEventListener("keydown", e => {
-        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
-    });
-    sendBtn.addEventListener("click", sendMessage);
-
-    function sendMessage() {
-        if (pendingImagePath) {
-            conn.invoke("SendImageMessage", adminId, pendingImagePath).catch(console.error);
-            pendingImagePath = null;
-            document.getElementById("image-preview-wrap").style.display = "none";
-            sendBtn.disabled = true;
-            return;
-        }
-        const text = input.value.trim();
-        if (!text) return;
-        conn.invoke("SendMessage", adminId, text).catch(console.error);
-        input.value = "";
-        input.style.height = "auto";
-        sendBtn.disabled = true;
+    // ── Time helpers ─────────────────────────────────────────────────────
+    function sameDay(a, b) { return a.toDateString() === b.toDateString(); }
+    function separatorTime(d) {
+        const now = new Date(), t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        if (sameDay(d, now)) return t;
+        const y = new Date(now); y.setDate(now.getDate() - 1);
+        if (sameDay(d, y)) return "Yesterday " + t;
+        if (now - d < 6 * 864e5) return d.toLocaleDateString([], { weekday: "short" }) + " " + t;
+        return d.toLocaleDateString([], { month: "short", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" }) + ", " + t;
     }
+    function msgDate(m) { return m.sentAtUtc ? new Date(m.sentAtUtc) : new Date(); }
 
-    // ── Image upload ──────────────────────────────────────────────────────
-    document.getElementById("img-file").addEventListener("change", async function () {
-        const file = this.files[0];
-        if (!file) return;
-        const formData = new FormData();
-        formData.append("file", file);
-        try {
-            const resp = await fetch("/Chat/UploadImage", { method: "POST", body: formData });
-            if (!resp.ok) { alert("Upload failed: " + await resp.text()); return; }
-            const data = await resp.json();
-            pendingImagePath = data.path;
-            document.getElementById("image-preview").src = pendingImagePath;
-            document.getElementById("image-preview-wrap").style.display = "block";
-            sendBtn.disabled = false;
-        } catch(e) { alert("Error: " + e); }
-        this.value = "";
-    });
-    document.getElementById("cancel-image").addEventListener("click", () => {
-        pendingImagePath = null;
-        document.getElementById("image-preview-wrap").style.display = "none";
-        sendBtn.disabled = !input.value.trim();
-    });
+    // A message that is only a few emoji shows big, without a bubble
+    const emojiOnly = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|‍|️|\s){1,12}$/u;
+    function isBigEmoji(text) { return !!text && text.length <= 12 && emojiOnly.test(text) && /\p{Extended_Pictographic}/u.test(text); }
 
-    // ── Append new message ────────────────────────────────────────────────
-    function appendMessage(msg) {
-        const isMine = msg.senderId === myUserId;
+    // ── Rendering ────────────────────────────────────────────────────────
+    // 15-minute gaps get a time label; messages within a minute from the same side form a group,
+    // and only the last message of an admin group shows the avatar
+    let topEl = null, lastShown = null, lastRow = null;
+    let oldestId = null, hasMore = false, loadingOlder = false;
+
+    function isGap(prev, date) { return !prev || date - prev.date > 15 * 60 * 1000 || !sameDay(date, prev.date); }
+    function continuesFrom(prev, date, mine) { return !!prev && prev.mine === mine && date - prev.date < 60 * 1000; }
+
+    function makeRow(m, date, mine) {
         const row = document.createElement("div");
-        row.className = "msg-row " + (isMine ? "mine" : "theirs");
+        row.className = "row tail " + (mine ? "mine" : "theirs");
+        row.title = date.toLocaleString();
+        row.dataset.t = date.getTime();
+        row.dataset.mine = mine ? "1" : "0";
 
-        let inner = "";
-        if (msg.imagePath) {
-            inner += `<img src="${msg.imagePath}" data-src="${msg.imagePath}" class="chat-img" style="max-width:220px;max-height:220px;border-radius:10px;display:block;cursor:pointer;" />`;
+        if (!mine) {
+            const face = document.createElement("div");
+            face.className = "face";
+            face.innerHTML = '<div class="avatar sm">AG</div>';
+            row.appendChild(face);
         }
-        if (msg.message) inner += `<div>${escHtml(msg.message)}</div>`;
-        inner += `<div class="ts">${msg.sentAt}</div>`;
 
-        row.innerHTML = `<div class="bubble">${inner}</div>`;
-        document.getElementById("chat-end").before(row);
-
-        // Bind lightbox to new image
-        row.querySelectorAll(".chat-img").forEach(bindLightbox);
+        const stack = document.createElement("div");
+        stack.className = "stack";
+        if (m.imagePath) {
+            const b = document.createElement("div");
+            b.className = "bubble photo";
+            const img = document.createElement("img");
+            img.src = m.imagePath;
+            img.alt = "";               // no alt-text box, so the image takes no space until it loads
+            img.setAttribute("aria-label", "Photo");
+            img.loading = "lazy";
+            img.addEventListener("load", () => {
+                if (nearBottom) { scrollToEnd(); return; }
+                // An image above what you're reading just got its height: keep your place
+                if (row.offsetTop < messagesEl.scrollTop) messagesEl.scrollTop += img.offsetHeight;
+            });
+            img.addEventListener("click", () => openLightbox(m.imagePath));
+            b.appendChild(img);
+            stack.appendChild(b);
+        }
+        if (m.message) {
+            const b = document.createElement("div");
+            b.className = "bubble" + (isBigEmoji(m.message) ? " big" : "");
+            b.textContent = m.message;
+            stack.appendChild(b);
+        }
+        row.appendChild(stack);
+        return row;
     }
 
-    function escHtml(s) {
-        return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-    }
-
-    // ── Lightbox ──────────────────────────────────────────────────────────
-    const lightbox = document.getElementById("lightbox");
-    const lbImg    = document.getElementById("lb-img");
-
-    function bindLightbox(img) {
-        img.addEventListener("click", () => {
-            lbImg.src = img.dataset.src || img.src;
-            lightbox.classList.add("open");
+    // Builds messages (oldest first) following `prev`; returns them and the last one's details
+    function build(msgs, prev, prevRow) {
+        const frag = document.createDocumentFragment();
+        let last = prev, lastEl = prevRow;
+        msgs.forEach(m => {
+            const date = msgDate(m), mine = m.senderId === myId;
+            const gap = isGap(last, date);
+            if (gap) {
+                const sep = document.createElement("div");
+                sep.className = "time-sep";
+                sep.textContent = separatorTime(date);
+                frag.appendChild(sep);
+            }
+            const row = makeRow(m, date, mine);
+            if (!gap && continuesFrom(last, date, mine)) {
+                row.classList.add("cont");
+                if (lastEl) lastEl.classList.remove("tail");
+            }
+            frag.appendChild(row);
+            last = { date, mine };
+            lastEl = row;
         });
+        return { frag, last, lastEl };
     }
-    document.querySelectorAll(".chat-img").forEach(bindLightbox);
-    document.getElementById("lightbox").addEventListener("click", e => {
-        if (e.target !== lbImg) lightbox.classList.remove("open");
+
+    function appendMessages(msgs) {
+        const empty = messagesEl.querySelector(".intro.empty");
+        if (empty) empty.classList.remove("empty");
+        const res = build(msgs, lastShown, lastRow);
+        messagesEl.appendChild(res.frag);
+        lastShown = res.last;
+        lastRow = res.lastEl;
+        return res.lastEl;
+    }
+
+    // Older page goes above: drop the time label/gap that only existed because the page started there
+    function joinBoundary(res) {
+        const sep = intro.nextElementSibling;
+        if (!sep || !sep.classList.contains("time-sep")) return;
+        const row = sep.nextElementSibling;
+        if (!row || !row.classList.contains("row")) return;
+        const date = new Date(Number(row.dataset.t)), mine = row.dataset.mine === "1";
+        if (isGap(res.last, date)) return;
+        sep.remove();
+        if (continuesFrom(res.last, date, mine)) {
+            row.classList.add("cont");
+            if (res.lastEl) res.lastEl.classList.remove("tail");
+        }
+    }
+
+    // Top of the chat: a loading line, then the Aliya Gaming intro once everything is loaded
+    topEl = document.createElement("div");
+    topEl.className = "history-top";
+    const intro = document.createElement("div");
+    intro.className = "intro";
+    intro.innerHTML = '<div class="avatar">AG</div><h2>Aliya Gaming Chat Room</h2><p>Message us any time — we usually reply within minutes.</p>';
+    intro.style.display = "none";
+    messagesEl.append(topEl, intro);
+
+    function updateTop() {
+        topEl.textContent = "";
+        topEl.style.display = hasMore ? "" : "none";
+        intro.style.display = hasMore ? "none" : "";
+    }
+
+    let nearBottom = true;
+    function scrollToEnd() { messagesEl.scrollTop = messagesEl.scrollHeight; nearBottom = true; }
+    messagesEl.addEventListener("scroll", () => {
+        nearBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 80;
+        if (messagesEl.scrollTop < 80) loadOlder();
     });
 
-    // ── Scroll ────────────────────────────────────────────────────────────
-    function scrollToBottom() {
-        const box = document.getElementById("chat-box");
-        box.scrollTop = box.scrollHeight;
+    function fillIfShort() {
+        if (hasMore && messagesEl.scrollHeight <= messagesEl.clientHeight + 10) loadOlder();
     }
-    scrollToBottom();
 
-    // ── PWA install prompt ────────────────────────────────────────────────
+    function loadOlder() {
+        if (!hasMore || loadingOlder || oldestId == null) return;
+        loadingOlder = true;
+        topEl.textContent = "Loading earlier messages…";
+        fetch("/Chat/UserMessages?beforeId=" + oldestId)
+            .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+            .then(data => {
+                hasMore = data.hasMore;
+                if (data.messages.length) {
+                    oldestId = data.messages[0].id;
+                    const oldHeight = messagesEl.scrollHeight, oldTop = messagesEl.scrollTop;
+                    const res = build(data.messages, null, null);
+                    joinBoundary(res);
+                    intro.after(res.frag);
+                    updateTop();
+                    messagesEl.scrollTop = messagesEl.scrollHeight - oldHeight + oldTop;   // stay where you were
+                } else {
+                    updateTop();
+                }
+            })
+            .catch(() => { topEl.textContent = "Could not load earlier messages. Scroll up to try again."; })
+            .finally(() => { loadingOlder = false; fillIfShort(); });
+    }
+
+    // First page: the latest 10 messages
+    topEl.textContent = "Loading…";
+    fetch("/Chat/UserMessages")
+        .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+        .then(data => {
+            hasMore = data.hasMore;
+            oldestId = data.messages.length ? data.messages[0].id : null;
+            appendMessages(data.messages);
+            if (!data.messages.length) intro.classList.add("empty");
+            updateTop();
+            scrollToEnd();
+            fillIfShort();
+        })
+        .catch(() => { topEl.textContent = "Could not load messages. Pull down or refresh to try again."; });
+
+    // ── Live replies from the admin ──────────────────────────────────────
+    const conn = new signalR.HubConnectionBuilder().withUrl("/chatHub").withAutomaticReconnect().build();
+    conn.on("ReceiveMessage", function (msg) {
+        if (msg.senderId !== adminId) return;     // our own messages are added when sent
+        const stick = nearBottom;
+        appendMessages([msg]);
+        if (stick) scrollToEnd();
+        conn.invoke("MarkRead", adminId).catch(() => { });
+    });
+    conn.start().catch(() => { });
+
+    // ── Sending (a plain POST, so it works even without the live connection) ──
+    let pendingPhoto = null, sending = false;
+    const pendingEl = $("pending-photo");
+
+    function hasContent() { return input.value.trim() !== "" || !!pendingPhoto; }
+    function updateSendButton() {
+        // Empty box shows a 👍 like Messenger; otherwise the send arrow
+        sendBtn.innerHTML = hasContent() ? '<i class="fas fa-paper-plane"></i>' : '<i class="fas fa-thumbs-up"></i>';
+        sendBtn.setAttribute("aria-label", hasContent() ? "Send" : "Send a like");
+        sendBtn.disabled = sending;
+    }
+    function autoGrow() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 120) + "px"; }
+    function showError(text) { errorEl.textContent = text; errorEl.style.display = ""; }
+    function clearPhoto() { pendingPhoto = null; pendingEl.style.display = "none"; pendingEl.querySelector("img").src = ""; updateSendButton(); }
+
+    input.addEventListener("input", () => { autoGrow(); updateSendButton(); });
+    input.addEventListener("keydown", e => {
+        // Enter sends on a computer; on a phone the return key adds a new line
+        if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(hover: hover)").matches) { e.preventDefault(); send(); }
+    });
+    sendBtn.addEventListener("click", send);
+    $("pending-cancel").addEventListener("click", clearPhoto);
+
+    async function send() {
+        if (sending) return;
+        const text = input.value.trim() || (pendingPhoto ? "" : "👍");
+        const photo = pendingPhoto;
+        sending = true;
+        errorEl.style.display = "none";
+
+        // Show it straight away, faded until the server confirms
+        const row = appendMessages([{ senderId: myId, message: text || null, imagePath: photo, sentAtUtc: new Date().toISOString() }]);
+        row.classList.add("pending");
+        scrollToEnd();
+        input.value = "";
+        autoGrow();
+        clearPhoto();
+
+        const form = new FormData();
+        if (text) form.append("message", text);
+        if (photo) form.append("imagePath", photo);
+        try {
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+            const r = await fetch("/Chat/SendToAdmin", { method: "POST", headers: { "RequestVerificationToken": token }, body: form });
+            if (!r.ok) throw new Error();
+            row.classList.remove("pending");
+        } catch {
+            row.classList.remove("pending");
+            const status = document.createElement("div");
+            status.className = "status";
+            status.style.color = "#d93025";
+            status.textContent = "Not sent";
+            row.querySelector(".stack").appendChild(status);
+            // Put it back so it can be sent again
+            if (text && text !== "👍") input.value = text;
+            if (photo) { pendingPhoto = photo; pendingEl.querySelector("img").src = photo; pendingEl.style.display = ""; }
+            autoGrow();
+            showError("Could not send. Check your connection and try again.");
+        } finally {
+            sending = false;
+            updateSendButton();
+        }
+    }
+
+    // ── Photos ───────────────────────────────────────────────────────────
+    $("photo-input").addEventListener("change", async function () {
+        const file = this.files[0];
+        this.value = "";
+        if (!file) return;
+        errorEl.style.display = "none";
+        if (file.size > 5 * 1024 * 1024) { showError("Max file size is 5 MB."); return; }
+        sending = true;
+        updateSendButton();
+        const form = new FormData();
+        form.append("file", file);
+        try {
+            const r = await fetch("/Chat/UploadImage", { method: "POST", body: form });
+            if (!r.ok) throw new Error(await r.text() || "Upload failed.");
+            const data = await r.json();
+            pendingPhoto = data.path;
+            pendingEl.querySelector("img").src = data.path;
+            pendingEl.style.display = "";
+        } catch (e) {
+            showError(e.message || "Could not upload the photo.");
+        } finally {
+            sending = false;
+            updateSendButton();
+        }
+    });
+
+    // ── Lightbox ─────────────────────────────────────────────────────────
+    const lightbox = $("lightbox");
+    function openLightbox(src) { lightbox.querySelector("img").src = src; lightbox.classList.add("open"); }
+    lightbox.addEventListener("click", () => lightbox.classList.remove("open"));
+
+    // ── Install as an app ────────────────────────────────────────────────
     let deferredPrompt;
+    const installBtn = $("install-btn");
     window.addEventListener("beforeinstallprompt", e => {
         e.preventDefault();
         deferredPrompt = e;
-        document.getElementById("install-btn").style.display = "inline-block";
+        installBtn.style.display = "inline-flex";
     });
-    document.getElementById("install-btn").addEventListener("click", async () => {
+    installBtn.addEventListener("click", async () => {
         if (!deferredPrompt) return;
         deferredPrompt.prompt();
         const { outcome } = await deferredPrompt.userChoice;
         deferredPrompt = null;
-        if (outcome === "accepted") document.getElementById("install-btn").style.display = "none";
+        if (outcome === "accepted") installBtn.style.display = "none";
     });
+
+    updateSendButton();
 })();
 </script>
 <script src="~/js/chat-push.js" asp-append-version="true"></script>

@@ -36,7 +36,7 @@ namespace GameDataCollection.Controllers
             _push = push;
         }
 
-        // ── User chat with admin ──────────────────────────────────────────
+        // ── User chat with admin (Messenger-style; messages come from UserMessages) ──
         public async Task<IActionResult> Index()
         {
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
@@ -44,20 +44,53 @@ namespace GameDataCollection.Controllers
             var adminId = admins.FirstOrDefault()?.Id;
             if (adminId == null) return NotFound("No admin account found.");
 
-            var messages = await _db.ChatMessages
-                .Where(m => (m.SenderId == userId && m.ReceiverId == adminId) ||
-                             (m.SenderId == adminId && m.ReceiverId == userId))
-                .OrderBy(m => m.SentAt)
-                .ToListAsync();
-
-            // Mark incoming messages as read
-            var unread = messages.Where(m => m.SenderId == adminId && !m.IsRead).ToList();
-            foreach (var msg in unread) msg.IsRead = true;
-            if (unread.Count > 0) await _db.SaveChangesAsync();
+            // Opening the chat reads the admin's messages
+            await _db.ChatMessages
+                .Where(m => m.SenderId == adminId && m.ReceiverId == userId && !m.IsRead)
+                .ExecuteUpdateAsync(s => s.SetProperty(m => m.IsRead, true));
 
             ViewBag.AdminId = adminId;
             ViewBag.UserId = userId;
-            return View(messages);
+            return View();
+        }
+
+        // ── The user's messages with the admin, 10 at a time (JSON) ───────
+        // No beforeId gives the latest 10; beforeId gives the 10 before that message.
+        [HttpGet]
+        public async Task<IActionResult> UserMessages(long? beforeId = null)
+        {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
+            var admins = await _userManager.GetUsersInRoleAsync("Admin");
+            var adminId = admins.FirstOrDefault()?.Id;
+            if (adminId == null) return Json(new { hasMore = false, messages = Array.Empty<object>() });
+
+            var query = _db.ChatMessages
+                .Where(m => (m.SenderId == userId && m.ReceiverId == adminId) ||
+                            (m.SenderId == adminId && m.ReceiverId == userId));
+            if (beforeId != null)
+                query = query.Where(m => m.Id < beforeId);
+
+            var page = await query
+                .OrderByDescending(m => m.Id)
+                .Take(MessagesPageSize + 1)
+                .Select(m => new { m.Id, m.SenderId, m.Message, m.ImagePath, m.SentAt })
+                .ToListAsync();
+            var hasMore = page.Count > MessagesPageSize;
+            if (hasMore) page.RemoveAt(page.Count - 1);
+            page.Reverse();   // oldest first
+
+            return Json(new
+            {
+                hasMore,
+                messages = page.Select(m => new
+                {
+                    id = m.Id,
+                    senderId = m.SenderId,
+                    message = m.Message,
+                    imagePath = m.ImagePath,
+                    sentAtUtc = DateTime.SpecifyKind(m.SentAt, DateTimeKind.Utc)
+                })
+            });
         }
 
         // ── Admin chat (Messenger-style) ──────────────────────────────────
@@ -124,7 +157,7 @@ namespace GameDataCollection.Controllers
 
         // ── One conversation's messages (JSON, for the admin chat) ────────
         // Pages of 10, newest first: no beforeId gives the latest 10; beforeId gives the 10 before that message.
-        private const int AdminMessagesPageSize = 10;
+        private const int MessagesPageSize = 10;
 
         [HttpGet]
         [Authorize(Roles = "Admin")]
@@ -141,10 +174,10 @@ namespace GameDataCollection.Controllers
             // One extra row tells us whether there are older messages still to load
             var page = await query
                 .OrderByDescending(m => m.Id)
-                .Take(AdminMessagesPageSize + 1)
+                .Take(MessagesPageSize + 1)
                 .Select(m => new { m.Id, m.SenderId, m.Message, m.ImagePath, m.SentAt })
                 .ToListAsync();
-            var hasMore = page.Count > AdminMessagesPageSize;
+            var hasMore = page.Count > MessagesPageSize;
             if (hasMore) page.RemoveAt(page.Count - 1);
             page.Reverse();   // oldest first
 
