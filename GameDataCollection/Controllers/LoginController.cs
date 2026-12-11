@@ -112,7 +112,7 @@ namespace GameDataCollection.Controllers
             if (await _userManager.IsInRoleAsync(user, "Admin"))
                 return RedirectToAction("Index", "Admin");
 
-            return RedirectToAction("Index", "UserDashboard");
+            return RedirectToAction("Index", "Chat");   // users open on the Chats tab
         }
         [HttpPost]
         [Route("Logout")]
