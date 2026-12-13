@@ -253,6 +253,7 @@
     @await Component.InvokeAsync("Notyf")
 
     <!-- SignalR + shared chat connection (must be BEFORE RenderSection so pages can use window.chatHubConn) -->
+    <script src="~/js/message-sound.js" asp-append-version="true"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
     <script>
         function updateChatBadge(count) {
@@ -272,6 +273,7 @@
             .build();
 
         window.chatHubConn.on("NewMessageNotification", function () {
+            if (window.MessageSound) MessageSound.play();
             fetch("/Chat/UnreadCount").then(r => r.json()).then(updateChatBadge);
             const icon = document.querySelector("#chat-badge")?.closest("a");
             if (icon) {

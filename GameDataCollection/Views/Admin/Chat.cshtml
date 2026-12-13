@@ -232,6 +232,7 @@
 
 <div class="lightbox" id="lightbox"><img alt="" /></div>
 
+<script src="~/js/message-sound.js" asp-append-version="true"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
 <script>
 (function () {
@@ -565,6 +566,7 @@
         const otherId = msg.senderId === adminId ? msg.receiverId : msg.senderId;
         if (!otherId) return;
         const fromUser = msg.senderId !== adminId;
+        if (fromUser && window.MessageSound) MessageSound.play();
 
         let c = convs.get(otherId);
         if (!c) {

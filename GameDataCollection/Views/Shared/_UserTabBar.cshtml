@@ -55,14 +55,41 @@
 </nav>
 @if (tab != "chats")
 {
+    <script src="~/js/message-sound.js" asp-append-version="true"></script>
     <script>
-        // Unread messages from the chat room, shown on the Chats tab
-        fetch("/Chat/UnreadCount", { credentials: "same-origin" })
-            .then(function (r) { return r.ok ? r.json() : 0; })
-            .then(function (n) {
-                var b = document.getElementById("ag-tab-badge");
-                if (b && n > 0) { b.textContent = n > 99 ? "99+" : n; b.style.display = ""; }
-            })
-            .catch(function () { });
+        (function () {
+            // Unread messages from the chat room, shown on the Chats tab
+            function refreshBadge() {
+                fetch("/Chat/UnreadCount", { credentials: "same-origin", cache: "no-store" })
+                    .then(function (r) { return r.ok ? r.json() : 0; })
+                    .then(function (n) {
+                        var b = document.getElementById("ag-tab-badge");
+                        if (!b) return;
+                        b.textContent = n > 99 ? "99+" : n;
+                        b.style.display = n > 0 ? "" : "none";
+                    })
+                    .catch(function () { });
+            }
+            refreshBadge();
+
+            // A new message while on another tab: chime and bump the badge straight away
+            function listen() {
+                var conn = new signalR.HubConnectionBuilder().withUrl("/chatHub").withAutomaticReconnect().build();
+                conn.on("NewMessageNotification", function () {
+                    if (window.MessageSound) MessageSound.play();
+                    refreshBadge();
+                });
+                conn.onreconnected(refreshBadge);
+                conn.start().catch(function () { });
+            }
+            window.addEventListener("load", function () {
+                if (window.signalR) { listen(); return; }
+                var s = document.createElement("script");
+                s.src = "https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js";
+                s.onload = listen;
+                document.head.appendChild(s);
+            });
+            document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") refreshBadge(); });
+        })();
     </script>
 }

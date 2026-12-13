@@ -191,6 +191,7 @@
 <!-- Lightbox -->
 <div id="lightbox"><button class="close-lb" aria-label="Close">&times;</button><img alt="" /></div>
 
+<script src="~/js/message-sound.js" asp-append-version="true"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
 <script>
 (function () {
@@ -386,6 +387,7 @@
     const conn = new signalR.HubConnectionBuilder().withUrl("/chatHub").withAutomaticReconnect().build();
     conn.on("ReceiveMessage", function (msg) {
         if (msg.senderId !== adminId) return;     // our own messages are added when sent
+        if (window.MessageSound) MessageSound.play();
         const stick = nearBottom;
         appendMessages([msg]);
         if (stick) scrollToEnd();
