@@ -1,179 +1,273 @@
-﻿@model GameDataCollection.ViewModels.GameRecordViewModel;
-
+﻿@model GameDataCollection.ViewModels.RegisterViewModel
 @{
-    ViewData["Title"] = "Create";
+    ViewData["Title"] = "Create account";
     Layout = null;
+    string Err(string key) => ViewData.ModelState.TryGetValue(key, out var e) && e.Errors.Count > 0 ? " invalid" : "";
 }
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <title>@ViewData["Title"] - GameDataCollection</title>
-    <!-- Tell the browser to be responsive to screen width -->
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <!-- Font Awesome -->
-    <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css">
-    <!-- Ionicons -->
-    <link rel="stylesheet" href="https://code.ionicframework.com/ionicons/2.0.1/css/ionicons.min.css">
-    <!-- Tempusdominus Bbootstrap 4 -->
-    <link rel="stylesheet" href="~/plugins/tempusdominus-bootstrap-4/css/tempusdominus-bootstrap-4.min.css">
-    <!-- iCheck -->
-    <link rel="stylesheet" href="~/plugins/icheck-bootstrap/icheck-bootstrap.min.css">
-    <!-- JQVMap -->
-    <link rel="stylesheet" href="~/plugins/jqvmap/jqvmap.min.css">
-    <!-- Theme style -->
-    <link rel="stylesheet" href="~/dist/css/adminlte.min.css">
-    <!-- overlayScrollbars -->
-    <link rel="stylesheet" href="~/plugins/overlayScrollbars/css/OverlayScrollbars.min.css">
-    <!-- Daterange picker -->
-    <link rel="stylesheet" href="~/plugins/daterangepicker/daterangepicker.css">
-    <!-- summernote -->
-    <link rel="stylesheet" href="~/plugins/summernote/summernote-bs4.css">
-    <!-- Google Font: Source Sans Pro -->
-    <link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700" rel="stylesheet">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Aliya Gaming" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/dist/img/AdminLTELogo.png" />
+    <title>Create account - Aliya Gaming</title>
+    <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
+    <style>
+        :root { --blue: #0084ff; --blue-dark: #0072db; --green: #31a24c; --red: #d93025; --text: #050505; --muted: #65676b; --line: #dddfe2; --bg: #f0f2f5; }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        html, body { min-height: 100%; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: var(--text);
+            background:
+                radial-gradient(1200px 600px at 10% -10%, rgba(0,132,255,.14), transparent 60%),
+                radial-gradient(900px 500px at 110% 110%, rgba(160,51,255,.14), transparent 60%),
+                var(--bg);
+            min-height: 100vh; min-height: 100dvh;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+        }
+        button { font: inherit; border: 0; cursor: pointer; }
+
+        .brand { text-align: center; margin-bottom: 18px; }
+        .logo {
+            width: 72px; height: 72px; border-radius: 22px; margin: 0 auto 12px;
+            background: linear-gradient(135deg, #0084ff 0%, #a033ff 60%, #ff5c87 100%);
+            color: #fff; font-weight: 800; font-size: 27px;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 10px 28px rgba(0,132,255,.35);
+        }
+        .brand h1 { font-size: 24px; font-weight: 800; }
+        .brand p { font-size: 15px; color: var(--muted); margin-top: 4px; }
+
+        .card {
+            width: 100%; max-width: 400px;
+            background: #fff; border-radius: 16px; padding: 20px 18px 18px;
+            box-shadow: 0 2px 6px rgba(0,0,0,.06), 0 12px 32px rgba(0,0,0,.08);
+        }
+        .summary { background: #fdecea; color: #a50e0e; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
+        .summary:empty, .summary.validation-summary-valid { display: none; }
+        .summary ul { list-style: none; }
+
+        .field { margin-bottom: 12px; }
+        .control { position: relative; }
+        .control i.lead { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #8a8d91; font-size: 15px; pointer-events: none; }
+        .control input {
+            width: 100%; height: 50px; border-radius: 12px;
+            border: 1px solid var(--line); background: #f5f6f7;
+            padding: 0 46px 0 42px; font: inherit; font-size: 16px; color: var(--text);
+            outline: none; transition: border-color .15s, box-shadow .15s, background .15s;
+        }
+        .control input::placeholder { color: #8a8d91; }
+        .control input:focus { background: #fff; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(0,132,255,.18); }
+        .field.invalid .control input { border-color: var(--red); background: #fff; }
+        .field.invalid .control input:focus { box-shadow: 0 0 0 3px rgba(217,48,37,.15); }
+        .err { display: block; color: var(--red); font-size: 13px; margin: 5px 4px 0; }
+        .err:empty { display: none; }
+        .eye {
+            position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+            width: 38px; height: 38px; border-radius: 50%; background: none; color: #8a8d91; font-size: 16px;
+        }
+        .eye:hover { background: #eef0f2; }
+
+        .rules { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 7px 4px 0; font-size: 12px; color: var(--muted); }
+        .rules li { display: inline-flex; align-items: center; gap: 5px; }
+        .rules li i { font-size: 11px; color: #bcc0c4; }
+        .rules li.ok { color: var(--green); }
+        .rules li.ok i { color: var(--green); }
+        .match { font-size: 13px; margin: 5px 4px 0; display: none; }
+        .match.ok { display: block; color: var(--green); }
+        .match.bad { display: block; color: var(--red); }
+
+        .captcha { display: flex; justify-content: center; margin: 6px 0 12px; min-height: 78px; }
+        .submit {
+            width: 100%; height: 50px; border-radius: 12px;
+            background: var(--green); color: #fff; font-size: 17px; font-weight: 700;
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+            transition: background .15s, transform .05s;
+        }
+        .submit:hover { background: #2b9044; }
+        .submit:active { transform: scale(.99); }
+        .submit:disabled { opacity: .75; cursor: default; }
+        .spinner { width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; display: none; }
+        .submit.busy .spinner { display: inline-block; }
+        @@keyframes spin { to { transform: rotate(360deg); } }
+
+        .terms { font-size: 12px; color: var(--muted); text-align: center; margin-top: 10px; line-height: 1.45; }
+        .divider { height: 1px; background: var(--line); margin: 16px 0; }
+        .login { display: block; text-align: center; color: var(--blue); font-size: 15px; font-weight: 600; text-decoration: none; }
+        .login:hover { text-decoration: underline; }
+        .foot { margin-top: 18px; font-size: 12px; color: #8a8d91; }
+        @@media (max-width: 340px) { .captcha { transform: scale(.88); transform-origin: center; } }
+    </style>
 </head>
-<body class="hold-transition sidebar-mini layout-fixed">
-    <div class="wrapper">
-        <!-- Content Wrapper. Contains page content -->
-        <div class="content-wrapper">
-            <!-- Content Header (Page header) -->
-            <div class="content-header">
-                <div class="container-fluid">
-                    <div class="row mb-2">
-                        <div class="col-sm-6">
-                            <h1 class="m-0 text-dark">General Information</h1>
-                        </div>
-                        <div class="col-sm-6 text-right">
-                            <a href="/Account/Login" class="btn btn-primary">
-                                <i class="fas fa-sign-in-alt mr-1"></i> Login
-                            </a>
-                        </div>
-                    </div><!-- /.row -->
-                </div><!-- /.container-fluid -->
-            </div>
-            <!-- /.content-header -->
-            <!-- Main content -->
-            <section class="content">
-                <div class="container-fluid">
-                    <div class="row">
-                        <!-- left column -->
-                        <div class="col-md-6">
-                            <!-- general form elements -->
-                            <div class="card card-success">
-                                <div class="card-header">
-                                    <h3 class="card-title">Your Information</h3>
-                                </div>
-                                <!-- /.card-header -->
-                                <!-- form start -->
-                                <form role="form" asp-action="Create" method="post">
-                                    <div class="card-body">
-                                        <div class="form-group">
-                                            <label asp-for="FullName">Full Name</label>
-                                            <input type="text" class="form-control" asp-for="FullName" />
-                                            <span asp-validation-for="FullName" class="text-danger"></span>
-                                        </div>
-                                        <div class="form-group">
-                                            <label asp-for="PhoneNumber" class="control-label">Phone Number</label>
-                                            <input asp-for="PhoneNumber" class="form-control" />
-                                            <span asp-validation-for="PhoneNumber" class="text-danger"></span>
-                                        </div>
-                                        <div class="form-group">
-                                            <label asp-for="StateId" class="control-label">State</label>
-                                            <select asp-for="StateId" class="form-control" asp-items="Model.States"></select>
-                                        </div>
-                                        <div class="form-group">
-                                            <label asp-for="RefferedBy" class="control-label">Refferred By [If Applies]</label>
-                                            <input asp-for="RefferedBy" class="form-control" />
-                                            <span asp-validation-for="RefferedBy" class="text-danger"></span>
-                                        </div>
-                                        <div class="form-group">
-                                            <label asp-for="Email" class="control-label">Email</label>
-                                            <input asp-for="Email" class="form-control" />
-                                            <span asp-validation-for="Email" class="text-danger"></span>
-                                        </div>
-                                        <div class="form-group">
-                                            <label asp-for="FacebookName" class="control-label">Facebook Name</label>
-                                            <input asp-for="FacebookName" class="form-control" />
-                                            <span asp-validation-for="FacebookName" class="text-danger"></span>
-                                        </div>
-                                        <div class="form-group">
-                                            <label asp-for="GameId" class="control-label">Game</label>
-                                            <select asp-for="GameId" class="form-control" asp-items="Model.Games"></select>
-                                        </div>
-                                        <div class="form-group">
-                                            <label asp-for="GameUserId" class="control-label">Game Id</label>
-                                            <input asp-for="GameUserId" class="form-control" />
-                                            <span asp-validation-for="GameUserId" class="text-danger"></span>
-                                        </div>
-                                    </div>
-                                    <!-- /.card-body -->
-                                    <div class="g-recaptcha" data-sitekey="6LeK_i0rAAAAAG8pW6581Xrzu130Tn0GgnEwwxlQ"></div>
-
-                                    <div class="card-footer">
-                                        <button type="submit" class="btn btn-primary">Submit</button>
-                                    </div>
-                                </form>
-                            </div>
-                            <!-- /.card -->
-                        </div>
-                        <!-- /.row -->
-                    </div>
-                </div><!-- /.container-fluid -->
-            </section>
-            <!-- /.content -->
-        </div>
-        <!-- /.content-wrapper -->
-        <footer class="main-footer">
-            <strong>Copyright &copy; 2023-2024</strong>
-            All rights reserved.
-            <div class="float-right d-none d-sm-inline-block">
-                <b>Version</b> 1.0.0
-            </div>
-        </footer>
-
-        <!-- Control Sidebar -->
-        <aside class="control-sidebar control-sidebar-dark">
-            <!-- Control sidebar content goes here -->
-        </aside>
-        <!-- /.control-sidebar -->
+<body>
+    <div class="brand">
+        <div class="logo">AG</div>
+        <h1>Create a new account</h1>
+        <p>It's quick and easy.</p>
     </div>
-    <!-- ./wrapper -->
-    <!-- jQuery -->
-        <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+
+    <div class="card">
+        <form asp-action="Create" method="post" id="signup-form" novalidate>
+            <div asp-validation-summary="ModelOnly" class="summary"></div>
+
+            <div class="field@(Err("FullName"))">
+                <div class="control">
+                    <i class="fas fa-user lead"></i>
+                    <input asp-for="FullName" type="text" placeholder="Full name" autocomplete="name" maxlength="100" required />
+                </div>
+                <span asp-validation-for="FullName" class="err"></span>
+            </div>
+
+            <div class="field@(Err("Email"))">
+                <div class="control">
+                    <i class="fas fa-envelope lead"></i>
+                    <input asp-for="Email" type="email" placeholder="Email address" autocomplete="email"
+                           autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="256" required />
+                </div>
+                <span asp-validation-for="Email" class="err"></span>
+            </div>
+
+            <div class="field@(Err("Password"))">
+                <div class="control">
+                    <i class="fas fa-lock lead"></i>
+                    <input asp-for="Password" type="password" placeholder="New password" autocomplete="new-password" maxlength="100" required />
+                    <button type="button" class="eye" data-for="Password" aria-label="Show password" title="Show password"><i class="fas fa-eye"></i></button>
+                </div>
+                <ul class="rules" id="rules">
+                    <li data-rule="len"><i class="fas fa-circle"></i>6+ characters</li>
+                    <li data-rule="upper"><i class="fas fa-circle"></i>Uppercase</li>
+                    <li data-rule="lower"><i class="fas fa-circle"></i>Lowercase</li>
+                    <li data-rule="digit"><i class="fas fa-circle"></i>Number</li>
+                    <li data-rule="symbol"><i class="fas fa-circle"></i>Symbol</li>
+                </ul>
+                <span asp-validation-for="Password" class="err"></span>
+            </div>
+
+            <div class="field@(Err("ConfirmPassword"))">
+                <div class="control">
+                    <i class="fas fa-lock lead"></i>
+                    <input asp-for="ConfirmPassword" type="password" placeholder="Confirm password" autocomplete="new-password" maxlength="100" required />
+                    <button type="button" class="eye" data-for="ConfirmPassword" aria-label="Show password" title="Show password"><i class="fas fa-eye"></i></button>
+                </div>
+                <div class="match" id="match"></div>
+                <span asp-validation-for="ConfirmPassword" class="err"></span>
+            </div>
+
+            <div class="captcha"><div class="g-recaptcha" data-sitekey="6LeK_i0rAAAAAG8pW6581Xrzu130Tn0GgnEwwxlQ"></div></div>
+
+            <button type="submit" class="submit" id="submit-btn">
+                <span class="spinner" aria-hidden="true"></span>
+                <span id="submit-text">Sign up</span>
+            </button>
+            <p class="terms">By signing up you agree to our terms and conditions.</p>
+        </form>
+        <div class="divider"></div>
+        <a class="login" href="/Account/Login">Already have an account? Log in</a>
+    </div>
+
+    <div class="foot">&copy; @DateTime.UtcNow.Year Aliya Gaming</div>
+
+    <script src="https://www.google.com/recaptcha/api.js" async defer></script>
     <script src="~/plugins/jquery/jquery.min.js"></script>
-    <!-- jQuery UI 1.11.4 -->
-    <script src="~/plugins/jquery-ui/jquery-ui.min.js"></script>
-    <!-- Resolve conflict in jQuery UI tooltip with Bootstrap tooltip -->
     <script>
+        (function () {
+            var form = document.getElementById("signup-form");
+            var name = document.getElementById("FullName");
+            var email = document.getElementById("Email");
+            var pw = document.getElementById("Password");
+            var pw2 = document.getElementById("ConfirmPassword");
+            var match = document.getElementById("match");
+            var btn = document.getElementById("submit-btn");
+
+            // Start on the first empty or wrong field
+            var firstBad = document.querySelector(".field.invalid input") || [name, email, pw, pw2].find(function (i) { return !i.value; });
+            if (firstBad) firstBad.focus();
+
+            // Show / hide password
+            document.querySelectorAll(".eye").forEach(function (b) {
+                b.addEventListener("click", function () {
+                    var input = document.getElementById(b.dataset.for);
+                    var show = input.type === "password";
+                    input.type = show ? "text" : "password";
+                    b.innerHTML = show ? '<i class="fas fa-eye-slash"></i>' : '<i class="fas fa-eye"></i>';
+                    b.setAttribute("aria-label", show ? "Hide password" : "Show password");
+                    b.title = b.getAttribute("aria-label");
+                    input.focus();
+                });
+            });
+
+            // Password rules tick off as the user types (same rules the server checks)
+            var tests = {
+                len: function (v) { return v.length >= 6; },
+                upper: function (v) { return /[A-Z]/.test(v); },
+                lower: function (v) { return /[a-z]/.test(v); },
+                digit: function (v) { return /[0-9]/.test(v); },
+                symbol: function (v) { return /[^A-Za-z0-9]/.test(v); }
+            };
+            function passwordOk() {
+                var all = true;
+                document.querySelectorAll("#rules li").forEach(function (li) {
+                    var ok = tests[li.dataset.rule](pw.value);
+                    li.classList.toggle("ok", ok);
+                    li.querySelector("i").className = ok ? "fas fa-check-circle" : "fas fa-circle";
+                    if (!ok) all = false;
+                });
+                return all;
+            }
+            function checkMatch() {
+                if (!pw2.value) { match.className = "match"; match.textContent = ""; return false; }
+                var same = pw.value === pw2.value;
+                match.className = "match " + (same ? "ok" : "bad");
+                match.innerHTML = same ? '<i class="fas fa-check"></i> Passwords match' : '<i class="fas fa-times"></i> Passwords don\'t match';
+                return same;
+            }
+            pw.addEventListener("input", function () { passwordOk(); checkMatch(); });
+            pw2.addEventListener("input", checkMatch);
+            passwordOk();
+
+            // Clear a field's server error once the user edits it
+            [name, email, pw, pw2].forEach(function (i) {
+                i.addEventListener("input", function () {
+                    var f = i.closest(".field");
+                    f.classList.remove("invalid");
+                    var e = f.querySelector(".err");
+                    if (e) e.textContent = "";
+                });
+            });
+
+            function fail(input, text) {
+                var f = input.closest(".field");
+                f.classList.add("invalid");
+                var e = f.querySelector(".err");
+                if (e) e.textContent = text;
+            }
+
+            form.addEventListener("submit", function (e) {
+                var bad = null;
+                if (!name.value.trim()) { fail(name, "Please enter your full name."); bad = bad || name; }
+                if (!/^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/.test(email.value.trim())) { fail(email, "Please enter a valid email address."); bad = bad || email; }
+                if (!passwordOk()) { fail(pw, "Your password needs all of the items above."); bad = bad || pw; }
+                if (!checkMatch()) { fail(pw2, pw2.value ? "" : "Please confirm your password."); bad = bad || pw2; }   // a mismatch is already shown live
+                if (bad) { e.preventDefault(); bad.focus(); return; }
+
+                btn.disabled = true;
+                btn.classList.add("busy");
+                document.getElementById("submit-text").textContent = "Creating account…";
+            });
+
+            window.addEventListener("pageshow", function () {
+                btn.disabled = false;
+                btn.classList.remove("busy");
+                document.getElementById("submit-text").textContent = "Sign up";
+            });
+        })();
     </script>
-    <!-- Bootstrap 4 -->
-    <script src="~/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
-    <!-- ChartJS -->
-    <script src="~/plugins/chart.js/Chart.min.js"></script>
-    <!-- Sparkline -->
-    <script src="~/plugins/sparklines/sparkline.js"></script>
-    <!-- JQVMap -->
-    <script src="~/plugins/jqvmap/jquery.vmap.min.js"></script>
-    <script src="~/plugins/jqvmap/maps/jquery.vmap.usa.js"></script>
-    <!-- jQuery Knob Chart -->
-    <script src="~/plugins/jquery-knob/jquery.knob.min.js"></script>
-    <!-- daterangepicker -->
-    <script src="plugins/moment/moment.min.js"></script>
-    <script src="~/plugins/daterangepicker/daterangepicker.js"></script>
-    <!-- Tempusdominus Bootstrap 4 -->
-    <script src="~/plugins/tempusdominus-bootstrap-4/js/tempusdominus-bootstrap-4.min.js"></script>
-    <!-- Summernote -->
-    <script src="~/plugins/summernote/summernote-bs4.min.js"></script>
-    <!-- overlayScrollbars -->
-    <script src="~/plugins/overlayScrollbars/js/jquery.overlayScrollbars.min.js"></script>
-    <!-- AdminLTE App -->
-    <script src="~/dist/js/adminlte.js"></script>
-    <!-- AdminLTE dashboard demo (This is only for demo purposes) -->
-    <script src="~/dist/js/pages/dashboard.js"></script>
-    <!-- AdminLTE for demo purposes -->
-    <script src="~/dist/js/demo.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
     @await Component.InvokeAsync("Notyf")
 </body>
 </html>

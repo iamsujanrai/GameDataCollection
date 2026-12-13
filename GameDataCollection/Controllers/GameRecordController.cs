@@ -23,9 +23,11 @@ namespace GameDataCollection.Controllers
         private readonly IEmailSetupService _emailSetupService;
         private readonly IHttpClientFactory _clientFactory;
         private readonly UserManager<User> _userManager;
+        private readonly SignInManager<User> _signInManager;
 
-        public GameRecordController(UserDbContext context, IGameRecordService gameRecordService, INotyfService notyf,IEmailSetupService emailSetupService, IHttpClientFactory clientFactory, UserManager<User> userManager)
+        public GameRecordController(UserDbContext context, IGameRecordService gameRecordService, INotyfService notyf,IEmailSetupService emailSetupService, IHttpClientFactory clientFactory, UserManager<User> userManager, SignInManager<User> signInManager)
         {
+            _signInManager = signInManager;
             _context = context;
             _gameRecordService = gameRecordService;
             _notyf = notyf;
@@ -46,89 +48,84 @@ namespace GameDataCollection.Controllers
 
         public IActionResult Create()
         {
-            var vm = new GameRecordViewModel
-            {
-                Games = GetGames(),
-                States = GetStates()
-            };
-            return View(vm);
+            // Already logged in: nothing to sign up for
+            if (User.Identity?.IsAuthenticated == true)
+                return User.IsInRole("Admin") ? Redirect("/Chat/AdminChat") : Redirect("/Chat/Index");
+
+            return View(new RegisterViewModel());
         }
 
+        // Sign-up: full name, email and a password the user chooses. Creates the login
+        // account, signs the user in and opens the chat.
         [HttpPost]
         [AllowAnonymous]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(GameRecordViewModel vm)
+        public async Task<IActionResult> Create(RegisterViewModel vm)
         {
+            vm.FullName = vm.FullName?.Trim() ?? "";
+            vm.Email = vm.Email?.Trim() ?? "";
+            if (!ModelState.IsValid)
+                return View(vm);
+
             try
             {
-                // Check ModelState first
-                if (!ModelState.IsValid)
-                {
-                    _notyf.Error("Invalid form data submitted.");
-                    vm.Games = GetGames();
-                    vm.States = GetStates();
-                    return View(vm);
-                }
-
                 // CAPTCHA Verification
                 var recaptchaResponse = Request.Form["g-recaptcha-response"];
                 var secretKey = "6LeK_i0rAAAAAK69ipD4G4a2mE1dMsdnrMEzd3ne"; // Replace this with your actual key
 
                 var client = _clientFactory.CreateClient();
-                var response = await client.PostAsync($"https://www.google.com/recaptcha/api/siteverify?secret={secretKey}&response={recaptchaResponse}", null);
+                var response = await client.PostAsync($"https://www.google.com/recaptcha/api/siteverify?secret={secretKey}&response={Uri.EscapeDataString(recaptchaResponse.ToString())}", null);
                 var jsonString = await response.Content.ReadAsStringAsync();
-
                 var captchaResult = JsonSerializer.Deserialize<GoogleCaptchaResponse>(jsonString);
 
                 if (captchaResult == null || !captchaResult.success)
                 {
-                    _notyf.Error("Captcha validation failed. Please try again.");
-                    vm.Games = GetGames();
-                    vm.States = GetStates();
+                    ModelState.AddModelError(string.Empty, "Please tick \"I'm not a robot\" and try again.");
                     return View(vm);
                 }
 
-                // Check for duplicate record
-                var recordExists = _gameRecordService.IsRecordExists(vm);
-                if (recordExists != null)
+                var normalized = _userManager.NormalizeEmail(vm.Email);
+                var exists = await _userManager.Users
+                    .AnyAsync(u => u.NormalizedEmail == normalized || u.NormalizedUserName == normalized);
+                if (exists)
                 {
-                    _notyf.Error("Record already exists!");
-                    return RedirectToAction("Create");
+                    ModelState.AddModelError(nameof(RegisterViewModel.Email), "An account with this email already exists. Log in instead.");
+                    return View(vm);
                 }
 
-                // Save data
-                var gameRecord = GetGameRecordFromVM(vm);
-                await _gameRecordService.Save(gameRecord);
-
-                // Create a login account for the user
-                var password = await CreateUserAccount(vm);
-
-                // Send emails
-                _notyf.Success("Thanks for registering!");
-                if (password != null)
+                var user = new User
                 {
-                    var loginUrl = Url.Action("Login", "Login", null, Request.Scheme);
-                    EmailSender.EmailSend(vm.Email.Trim(), "Your Aliyah Gaming account", EmailSender.AccountCreatedTemplate(vm.FullName, vm.Email.Trim(), password, loginUrl));
-                }
-                else
+                    UserName = vm.Email,
+                    Email = vm.Email,
+                    FullName = vm.FullName,
+                    EmailConfirmed = true
+                };
+                var result = await _userManager.CreateAsync(user, vm.Password);
+                if (!result.Succeeded)
                 {
-                    EmailSender.EmailSend(vm.Email, "Thank you for registering", EmailSender.RegisterTemplate(vm.FullName));
+                    foreach (var error in result.Errors)
+                    {
+                        var key = error.Code.StartsWith("Password") ? nameof(RegisterViewModel.Password) : string.Empty;
+                        ModelState.AddModelError(key, error.Description);
+                    }
+                    return View(vm);
                 }
 
-                var listOfEmail = _emailSetupService.GetAll().Result.Where(a => a.IsActive).ToList();
-                // You can uncomment this if you want to notify internal members
-                //foreach (var item in listOfEmail)
-                //{
-                //    EmailSender.EmailSend(item.MemberEmail, $"{vm.FullName} registered successfully", EmailSender.RegisterTemplate(vm.FullName));
-                //}
+                await _userManager.AddToRoleAsync(user, Roles.User);
+                await _signInManager.SignInAsync(user, isPersistent: true);
 
-                return RedirectToAction("Congratulation");
+                // Welcome email in the background so the page doesn't wait on the mail server
+                var welcome = $"<p>{System.Net.WebUtility.HtmlEncode(EmailSender.RegisterTemplate(vm.FullName))}</p>";
+                var to = vm.Email;
+                _ = Task.Run(() => EmailSender.EmailSend(to, "Welcome to Aliya Gaming", welcome));
+
+                _notyf.Success($"Welcome, {vm.FullName}!");
+                return Redirect("/Chat/Index");
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                // Log exception here if possible
-                _notyf.Error("An unexpected error occurred.");
-                return RedirectToAction("Create");
+                ModelState.AddModelError(string.Empty, "Something went wrong. Please try again.");
+                return View(vm);
             }
         }
 
@@ -210,47 +207,6 @@ namespace GameDataCollection.Controllers
             _gameRecordService.Delete(record);
             _notyf.Success("Deleted sucessfully");
             return Redirect("/admin/index");
-        }
-
-        // Returns the generated password, or null if an account already exists or couldn't be created
-        private async Task<string?> CreateUserAccount(GameRecordViewModel vm)
-        {
-            var email = vm.Email.Trim();
-            var normalized = _userManager.NormalizeEmail(email);
-            var exists = await _userManager.Users
-                .AnyAsync(u => u.NormalizedEmail == normalized || u.NormalizedUserName == normalized);
-            if (exists) return null;
-
-            var user = new User
-            {
-                UserName = email,
-                Email = email,
-                FullName = vm.FullName,
-                PhoneNumber = vm.PhoneNumber,
-                EmailConfirmed = true
-            };
-
-            var password = PasswordGenerator.Generate();
-            var result = await _userManager.CreateAsync(user, password);
-            if (!result.Succeeded) return null;
-
-            await _userManager.AddToRoleAsync(user, Roles.User);
-            return password;
-        }
-
-        private static GameRecord GetGameRecordFromVM(GameRecordViewModel vm)
-        {
-            return new GameRecord()
-            {
-                FullName = vm.FullName,
-                PhoneNumber = vm.PhoneNumber,
-                RefferedBy = vm.RefferedBy,
-                Email = vm.Email,
-                FacebookName = vm.FacebookName,
-                GameUserId = vm.GameUserId,
-                GameId = vm.GameId,
-                StateId = vm.StateId
-            };
         }
 
         private List<SelectListItem> GetStates()
