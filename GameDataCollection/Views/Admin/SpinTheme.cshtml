@@ -1,0 +1,85 @@
+@using GameDataCollection.Services
+@{
+    ViewData["Title"] = "Spin Theme";
+    string setting = ViewBag.Setting;
+    string active = ViewBag.Active;
+    var options = new[]
+    {
+        new { Key = SpinThemes.Classic, Name = "Classic", Desc = "The purple Lucky Wheel with stars and gold lights.",
+              Bg = "radial-gradient(ellipse at 50% 30%, #6a1fb5 0%, #40107d 45%, #1d0646 80%)", Icons = "🎁 💎 ⭐" },
+        new { Key = SpinThemes.Christmas, Name = "Christmas", Desc = "Snowfall, Christmas lights, a red and green wheel and a candy-cane SPIN button.",
+              Bg = "radial-gradient(ellipse at 50% 25%, #1f6b45 0%, #0f3d28 45%, #3b0a10 100%)", Icons = "🎄 🎅 ❄️" },
+        new { Key = SpinThemes.Auto, Name = "Automatic", Desc = "Christmas from 1 to 31 December, Classic the rest of the year.",
+              Bg = "linear-gradient(135deg, #40107d 0%, #40107d 50%, #0f3d28 50%, #0f3d28 100%)", Icons = "📅" }
+    };
+}
+
+<style>
+    .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+    .theme-card { position: relative; display: block; cursor: pointer; margin: 0; }
+    .theme-card input { position: absolute; opacity: 0; pointer-events: none; }
+    .theme-card .box { border: 2px solid #dee2e6; border-radius: 12px; overflow: hidden; background: #fff; transition: border-color .15s, box-shadow .15s; height: 100%; }
+    .theme-card:hover .box { border-color: #adb5bd; }
+    .theme-card input:checked + .box { border-color: #007bff; box-shadow: 0 0 0 3px rgba(0,123,255,.2); }
+    .theme-card input:focus-visible + .box { outline: 2px solid #007bff; outline-offset: 2px; }
+    .theme-card .swatch { height: 110px; display: flex; align-items: center; justify-content: center; font-size: 30px; letter-spacing: 6px; }
+    .theme-card .body { padding: 12px 14px; }
+    .theme-card .body h5 { margin: 0 0 4px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .theme-card .body p { margin: 0; font-size: 13px; color: #6c757d; }
+    .theme-card .check { display: none; position: absolute; top: 10px; right: 10px; width: 26px; height: 26px; border-radius: 50%; background: #007bff; color: #fff; align-items: center; justify-content: center; font-size: 13px; }
+    .theme-card input:checked + .box .check { display: flex; }
+    .theme-card .preview { display: inline-block; margin-top: 8px; font-size: 13px; }
+</style>
+
+<div class="row">
+    <div class="col-lg-10">
+        <div class="card card-primary">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fas fa-palette mr-2"></i>Spin Page Theme</h3>
+            </div>
+            <form method="post" asp-controller="SpinTheme" asp-action="Index">
+                @Html.AntiForgeryToken()
+                <div class="card-body">
+                    <p class="text-muted mb-3">
+                        Choose how the users' Spin page looks. Prizes, odds and spins don't change.
+                        Users see the new theme the next time they open the Spin page.
+                    </p>
+
+                    <div class="theme-grid">
+                        @foreach (var o in options)
+                        {
+                            <label class="theme-card">
+                                <input type="radio" name="theme" value="@o.Key" @(o.Key == setting ? "checked" : "") />
+                                <div class="box">
+                                    <span class="check"><i class="fas fa-check"></i></span>
+                                    <div class="swatch" style="background:@o.Bg">@o.Icons</div>
+                                    <div class="body">
+                                        <h5>
+                                            @o.Name
+                                            @if (o.Key == setting) { <span class="badge badge-primary">Selected</span> }
+                                        </h5>
+                                        <p>@o.Desc</p>
+                                        @if (o.Key != SpinThemes.Auto)
+                                        {
+                                            <a class="preview" href="/Spin/Index?theme=@o.Key" target="_blank" rel="noopener" onclick="event.stopPropagation();">
+                                                <i class="fas fa-external-link-alt mr-1"></i>Preview
+                                            </a>
+                                        }
+                                    </div>
+                                </div>
+                            </label>
+                        }
+                    </div>
+
+                    <div class="alert alert-light border mt-4 mb-0">
+                        <i class="fas fa-eye mr-1"></i>
+                        Users are seeing the <strong>@(active == SpinThemes.Christmas ? "Christmas" : "Classic")</strong> theme right now.
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i> Save Theme</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

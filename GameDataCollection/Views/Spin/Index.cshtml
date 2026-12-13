@@ -2,12 +2,15 @@
 @{
     ViewData["Title"] = "Lucky Wheel";
     Layout = null;
+    string theme = ViewBag.Theme as string ?? "classic";   // chosen by the admin in Spin Setup → Theme
+    bool xmas = theme == "christmas";
+    bool preview = ViewBag.Preview == true;                 // admin looking at a theme; spins aren't real
 }
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
-    <title>Lucky Wheel</title>
+    <title>@(xmas ? "Christmas Wheel" : "Lucky Wheel")</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
     <style>
@@ -239,21 +242,100 @@
             0%,100% { transform: scale(1); }
             40%     { transform: scale(1.12); box-shadow: 0 0 22px rgba(255,215,0,.65); }
         }
+
+        /* ═══ Christmas theme ═══ */
+        body.theme-christmas {
+            background:
+                radial-gradient(ellipse at 50% 22%, #2a8a5a 0%, #145c3a 35%, #0b3322 65%, #2a0610 100%);
+        }
+        .snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+        .flake {
+            position: absolute; top: 0;
+            color: #fff; opacity: var(--o, .8);
+            font-size: var(--sz, 12px); line-height: 1;
+            text-shadow: 0 0 6px rgba(255,255,255,.7);
+            animation: fall var(--d, 10s) linear infinite var(--delay, 0s);
+            will-change: transform;
+        }
+        @@keyframes fall {
+            0%   { transform: translate3d(0, -8vh, 0) rotate(0deg); }
+            100% { transform: translate3d(var(--drift, 30px), 108vh, 0) rotate(360deg); }
+        }
+        .theme-christmas .lucky-label { color: #ffe9a8; opacity: .9; }
+        .theme-christmas .lucky-title {
+            background: linear-gradient(180deg, #ffffff 0%, #ffe3e3 35%, #ff4d5e 72%, #c8102e 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            filter: drop-shadow(0 2px 10px rgba(255,60,80,.55));
+        }
+        .theme-christmas .subtitle { color: rgba(255,255,255,.72); }
+        .theme-christmas .stage::before { background: radial-gradient(circle, rgba(255,245,210,.3) 0%, transparent 70%); }
+        .theme-christmas #spinBtn {
+            color: #fff;
+            text-shadow: 0 2px 0 rgba(110,0,12,.55);
+            background:
+                repeating-linear-gradient(-45deg, rgba(255,255,255,0) 0 14px, rgba(255,255,255,.3) 14px 22px),
+                linear-gradient(180deg, #ff5a6a 0%, #e3263b 45%, #a80d22 100%);
+            box-shadow:
+                0 0 0 4px rgba(255,255,255,.28),
+                0 6px 22px rgba(227,38,59,.55),
+                inset 0 2px 0 rgba(255,255,255,.45);
+        }
+        .theme-christmas #spinBtn:hover:not(:disabled) {
+            box-shadow:
+                0 0 0 4px rgba(255,255,255,.4),
+                0 10px 28px rgba(227,38,59,.7),
+                inset 0 2px 0 rgba(255,255,255,.45);
+        }
+        .theme-christmas .spins-pill { border-color: rgba(255,255,255,.35); }
+        .theme-christmas .ag-tabbar.dark { background: rgba(5,34,20,.94); }
+        .theme-christmas .ag-tabbar.dark .ag-tab-badge { border-color: #052214; }
+
+        /* Admin preview */
+        .preview-bar {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 30;
+            display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
+            padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top));
+            background: rgba(0,0,0,.55); color: #fff; font-size: 13px;
+            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        }
+        .preview-bar a { color: #ffd700; font-weight: 700; text-decoration: none; }
     </style>
 </head>
-<body>
+<body class="theme-@theme">
 
 @Html.AntiForgeryToken()
+@if (preview)
+{
+    <div class="preview-bar">
+        <span><i class="fas fa-eye"></i> Preview of the <b>@(xmas ? "Christmas" : "Classic")</b> theme. Spins here aren't real.</span>
+        <a href="/SpinTheme/Index"><i class="fas fa-arrow-left"></i> Back to admin</a>
+    </div>
+    <style>body { padding-top: 38px; }</style>
+}
 
 <!-- Bottom tabs: Chats · Spin · Profile -->
 @{ ViewData["Tab"] = "spin"; ViewData["TabTheme"] = "dark"; }
 <partial name="_UserTabBar" />
 <style>body { padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }</style>
 
-<!-- Stars -->
-<div class="stars" id="stars"></div>
+<!-- Stars, or falling snow at Christmas -->
+<div class="@(xmas ? "snow" : "stars")" id="stars"></div>
 
 <!-- Floating prize icons -->
+@if (xmas)
+{
+<span class="sparkle" style="--sz:28px;--d:3.5s;--delay:0s;top:8%;left:5%;">&#127876;</span>
+<span class="sparkle" style="--sz:22px;--d:4s;--delay:.5s;top:15%;left:87%;">&#127873;</span>
+<span class="sparkle" style="--sz:24px;--d:5s;--delay:1s;top:72%;left:4%;">&#9924;</span>
+<span class="sparkle" style="--sz:20px;--d:3s;--delay:1.5s;top:82%;left:91%;">&#128276;</span>
+<span class="sparkle" style="--sz:24px;--d:4.5s;--delay:.3s;top:40%;left:92%;">&#127877;</span>
+<span class="sparkle" style="--sz:20px;--d:3.8s;--delay:.8s;top:55%;left:2%;">&#127873;</span>
+<span class="sparkle" style="--sz:18px;--d:2.8s;--delay:2s;top:25%;left:76%;">&#11088;</span>
+<span class="sparkle" style="--sz:24px;--d:5.5s;--delay:.2s;top:62%;left:82%;">&#129420;</span>
+}
+else
+{
 <span class="sparkle" style="--sz:26px;--d:3.5s;--delay:0s;top:8%;left:5%;">&#127873;</span>
 <span class="sparkle" style="--sz:20px;--d:4s;--delay:.5s;top:15%;left:88%;">&#129689;</span>
 <span class="sparkle" style="--sz:22px;--d:5s;--delay:1s;top:72%;left:4%;">&#128142;</span>
@@ -262,14 +344,24 @@
 <span class="sparkle" style="--sz:20px;--d:3.8s;--delay:.8s;top:55%;left:2%;">&#129689;</span>
 <span class="sparkle" style="--sz:16px;--d:2.8s;--delay:2s;top:25%;left:76%;">&#10024;</span>
 <span class="sparkle" style="--sz:26px;--d:5.5s;--delay:.2s;top:62%;left:82%;">&#127881;</span>
+}
 
 
 <div class="page">
     <!-- Title -->
     <div class="title-wrap">
-        <div class="lucky-label">&#9733; Try Your Luck &#9733;</div>
-        <div class="lucky-title">Lucky Wheel</div>
-        <div class="subtitle">Spin the wheel and win amazing prizes every day!</div>
+        @if (xmas)
+        {
+            <div class="lucky-label">&#10052; Merry Christmas &#10052;</div>
+            <div class="lucky-title">Christmas Wheel</div>
+            <div class="subtitle">Spin to unwrap your Christmas gift!</div>
+        }
+        else
+        {
+            <div class="lucky-label">&#9733; Try Your Luck &#9733;</div>
+            <div class="lucky-title">Lucky Wheel</div>
+            <div class="subtitle">Spin the wheel and win amazing prizes every day!</div>
+        }
         <div class="spins-pill" id="spinsPill" aria-live="polite">
             <span class="num" id="spinsNum">–</span>
             <span class="txt"><b id="spinsTitle">Spins available</b><small id="spinsSub"></small></span>
@@ -315,8 +407,32 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
 <script>
+    const THEME   = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(theme));
+    const PREVIEW = @(preview ? "true" : "false");
+    const XMAS    = THEME === 'christmas';
+
+    // ── Background: falling snow at Christmas ────────────────
+    if (XMAS) (function () {
+        const c = document.getElementById('stars');
+        const shapes = ['\u2744', '\u2745', '\u2746', '\u2022', '\u2022'];
+        for (let i = 0; i < 46; i++) {
+            const f = document.createElement('span');
+            f.className = 'flake';
+            f.textContent = shapes[Math.floor(Math.random() * shapes.length)];
+            const d = Math.random() * 9 + 8;
+            f.style.cssText =
+                'left:' + (Math.random() * 100).toFixed(1) + '%;' +
+                '--sz:' + (Math.random() * 12 + 7).toFixed(0) + 'px;' +
+                '--o:' + (Math.random() * 0.55 + 0.4).toFixed(2) + ';' +
+                '--d:' + d.toFixed(1) + 's;' +
+                '--delay:-' + (Math.random() * d).toFixed(1) + 's;' +
+                '--drift:' + (Math.random() * 80 - 40).toFixed(0) + 'px;';
+            c.appendChild(f);
+        }
+    })();
+
     // ── Background stars ─────────────────────────────────────
-    (function () {
+    if (!XMAS) (function () {
         const c = document.getElementById('stars');
         for (let i = 0; i < 80; i++) {
             const s = document.createElement('div');
@@ -358,7 +474,7 @@
 
     // ── Segment colours (bright carnival palette) ────────────
     // Ordered so neighbouring slices never share a hue
-    const PALETTE = [
+    const CLASSIC_PALETTE = [
         ['#ff2f4e', '#c70026'],  // red
         ['#ffc400', '#e08b00'],  // yellow
         ['#36c94e', '#199b2f'],  // green
@@ -372,10 +488,29 @@
         ['#ff9f1a', '#cc6f00'],  // amber
         ['#ff5fa2', '#cf2473']   // rose
     ];
+    // Christmas: red, green and gold, with a winter blue, wine and pine so neighbours differ
+    const XMAS_PALETTE = [
+        ['#ef3340', '#b0101f'],  // red
+        ['#2fa45a', '#16703a'],  // green
+        ['#f6b928', '#c98300'],  // gold
+        ['#3b82d6', '#1d55a3'],  // winter blue
+        ['#c21f3a', '#7d0b1f'],  // wine
+        ['#1f8a6b', '#0d5a44']   // pine
+    ];
+    const PALETTE = XMAS ? XMAS_PALETTE : CLASSIC_PALETTE;
+    // Christmas lights on the rim: [lit, unlit, glow]
+    const XMAS_LIGHTS = [
+        ['#ff5a6a', '#7a1020', 'rgba(255,90,106,.45)'],
+        ['#62ff86', '#145c2a', 'rgba(98,255,134,.4)'],
+        ['#ffe066', '#7a5a00', 'rgba(255,224,102,.45)'],
+        ['#6ab6ff', '#123f7a', 'rgba(106,182,255,.45)']
+    ];
 
-    const MONEY_ICONS   = ['\u{1F381}', '\u{1F340}', '\u{1F48E}', '\u{1F389}'];   // gift, clover, diamond, party
-    const PERCENT_ICONS = ['\u{2B50}', '\u{1F525}', '\u{1F4AF}'];                 // star, fire, 100
-    const LOSE_ICON     = '\u{1F61E}';                                            // sad face
+    const MONEY_ICONS   = XMAS ? ['\u{1F381}', '\u{1F384}', '\u{1F514}', '\u{26C4}']    // gift, tree, bell, snowman
+                               : ['\u{1F381}', '\u{1F340}', '\u{1F48E}', '\u{1F389}'];   // gift, clover, diamond, party
+    const PERCENT_ICONS = XMAS ? ['\u{2B50}', '\u{1F385}', '\u{2744}\u{FE0F}']           // star, Santa, snowflake
+                               : ['\u{2B50}', '\u{1F525}', '\u{1F4AF}'];                 // star, fire, 100
+    const LOSE_ICON     = XMAS ? '\u{1F976}' : '\u{1F61E}';                              // cold face / sad face
 
     // Split "$5 Free Play" into a big headline and a small sub-line
     function parseLabel(label) {
@@ -603,16 +738,23 @@
             const by = ringR * Math.sin(a);
             const on = (i % 2) === phase;
 
+            const light = XMAS ? XMAS_LIGHTS[i % XMAS_LIGHTS.length] : null;   // coloured Christmas lights
+
             if (on) {
                 fctx.beginPath();
                 fctx.arc(bx, by, bulbR * 2.1, 0, Math.PI * 2);
-                fctx.fillStyle = 'rgba(255,240,170,.33)';
+                fctx.fillStyle = light ? light[2] : 'rgba(255,240,170,.33)';
                 fctx.fill();
             }
 
             const bg = fctx.createRadialGradient(bx - bulbR * 0.35, by - bulbR * 0.35, bulbR * 0.2, bx, by, bulbR);
-            bg.addColorStop(0, on ? '#ffffff' : '#fff6d5');
-            bg.addColorStop(1, on ? '#ffd84d' : '#c89b2c');
+            if (light) {
+                bg.addColorStop(0, on ? '#ffffff' : light[0]);
+                bg.addColorStop(1, on ? light[0] : light[1]);
+            } else {
+                bg.addColorStop(0, on ? '#ffffff' : '#fff6d5');
+                bg.addColorStop(1, on ? '#ffd84d' : '#c89b2c');
+            }
             fctx.beginPath();
             fctx.arc(bx, by, bulbR, 0, Math.PI * 2);
             fctx.fillStyle = bg;
@@ -712,8 +854,13 @@
         winnerEl.className   = '';
         statusEl.textContent = 'Spinning…';
 
-        const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
         let data;
+        if (PREVIEW) {
+            // Admin preview: land on a random slice, nothing is saved
+            const idx = Math.floor(Math.random() * segments.length);
+            data = { prizeIndex: idx, prizeLabel: segments[idx].label, prizeAmount: segments[idx].amount };
+        } else {
+        const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
         try {
             const res = await fetch('/Spin/Spin', {
                 method: 'POST',
@@ -738,6 +885,7 @@
 
         // The spin is used up on the server; show the new count while the wheel turns
         refreshSpins(false);
+        }
 
         // Land the winning slice under the pointer
         const sliceAngle   = 360 / segments.length;
@@ -762,7 +910,8 @@
     }
 
     // ── Spins available (live) ───────────────────────────────
-    let spinStatus = @Html.Raw(System.Text.Json.JsonSerializer.Serialize((object?)ViewBag.SpinStatus));
+    let spinStatus = PREVIEW ? { total: 3, free: 1, granted: 2, nextFreeSpinAtUtc: null }   // sample count for the preview
+                             : @Html.Raw(System.Text.Json.JsonSerializer.Serialize((object?)ViewBag.SpinStatus));
     let countdownTimer = null;
 
     function syncSpinButton() {
@@ -844,7 +993,7 @@
     }
 
     // An admin granting spins pushes "SpinsUpdated" straight to this page
-    if (window.signalR) {
+    if (window.signalR && !PREVIEW) {
         const conn = new signalR.HubConnectionBuilder().withUrl('/chatHub').withAutomaticReconnect().build();
         conn.on('SpinsUpdated', () => refreshSpins());
         conn.onreconnected(() => refreshSpins());
