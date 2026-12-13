@@ -9,6 +9,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#ffffff" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Aliya Gaming" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/dist/img/AdminLTELogo.png" />
     <title>Chats - Aliya Gaming</title>
     <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
     <style>
@@ -180,6 +184,9 @@
                 <i class="fas fa-search"></i>
                 <input id="search" type="search" placeholder="Search or start a new chat" autocomplete="off" />
             </label>
+            <!-- Turn on notifications for new messages -->
+            @Html.AntiForgeryToken()
+            <div id="chat-push-bar" style="display:none;margin-top:10px;"></div>
         </div>
         <div class="conv-list" id="conv-list"></div>
     </aside>
@@ -658,7 +665,21 @@
         history.replaceState({ userId: initialUserId }, "", "?userId=" + encodeURIComponent(initialUserId));
         openChat(initialUserId, false);
     }
+
+    // ── Unread count in the browser tab while the admin is elsewhere ────
+    const baseTitle = document.title;
+    let unseen = 0;
+    conn.on("ReceiveMessage", function (msg) {
+        if (msg.senderId === adminId || document.visibilityState === "visible") return;
+        unseen++;
+        document.title = "(" + unseen + ") New message - " + baseTitle;
+    });
+    document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") { unseen = 0; document.title = baseTitle; }
+    });
 })();
 </script>
+<script src="~/js/chat-push.js" asp-append-version="true"></script>
+<script>ChatPush.mount(document.getElementById("chat-push-bar"), { text: "Get a notification when a user sends a message." });</script>
 </body>
 </html>

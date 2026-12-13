@@ -103,7 +103,7 @@
         }
 
         el.innerHTML = '<div style="' + barStyle + '"><i class="fas fa-bell"></i>' +
-            '<span>Get a notification on your phone when we reply.</span>' +
+            '<span>' + (el._pushText || 'Get a notification on your phone when we reply.') + '</span>' +
             '<button type="button" style="' + btnStyle + '">Turn on</button></div>';
         el.querySelector('button').addEventListener('click', function () {
             var btn = this;
@@ -118,8 +118,10 @@
     }
 
     window.ChatPush = {
-        mount: function (el) {
+        // opts.text: the message on the "Turn on" bar
+        mount: function (el, opts) {
             if (!el) return;
+            if (opts && opts.text) el._pushText = opts.text;
             render(el);
             var s = state();
             if (s === 'granted') resync().catch(function () { });

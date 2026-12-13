@@ -42,6 +42,15 @@ namespace GameDataCollection.Services
             });
         }
 
+        /// <summary>Tell the admin's devices that a user wrote; tapping it opens that conversation.</summary>
+        public void QueueUserMessageToAdmin(string adminId, string senderId, string? senderName, string? message)
+        {
+            var title = string.IsNullOrWhiteSpace(senderName) ? "New message" : senderName.Trim();
+            var body = string.IsNullOrWhiteSpace(message) ? "📷 Photo" : message.Trim();
+            if (body.Length > 200) body = body[..200] + "…";
+            QueueToUsers(new[] { adminId }, title, body, "/Chat/AdminChat?userId=" + Uri.EscapeDataString(senderId));
+        }
+
         private async Task SendAsync(List<string> userIds, string title, string body, string url)
         {
             using var scope = _scopes.CreateScope();

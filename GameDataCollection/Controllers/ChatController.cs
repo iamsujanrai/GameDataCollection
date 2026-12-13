@@ -39,6 +39,10 @@ namespace GameDataCollection.Controllers
         // ── User chat with admin (Messenger-style; messages come from UserMessages) ──
         public async Task<IActionResult> Index()
         {
+            // The installed app opens here; the admin belongs on the admin chat
+            if (User.IsInRole("Admin"))
+                return RedirectToAction(nameof(AdminChat));
+
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
             var admins = await _userManager.GetUsersInRoleAsync("Admin");
             var adminId = admins.FirstOrDefault()?.Id;
@@ -249,6 +253,7 @@ namespace GameDataCollection.Controllers
 
             var sender = await _userManager.FindByIdAsync(userId);
             ChatMailer.QueueUserMessageCopy(chatMessage, sender, $"{Request.Scheme}://{Request.Host}");
+            _push.QueueUserMessageToAdmin(adminId, userId, sender?.FullName ?? sender?.Email, chatMessage.Message);
 
             return Json(payload);
         }

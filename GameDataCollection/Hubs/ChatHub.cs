@@ -112,6 +112,8 @@ namespace GameDataCollection.Hubs
 
             var sender = await _db.Users.FindAsync(chatMessage.SenderId);
             ChatMailer.QueueUserMessageCopy(chatMessage, sender, BaseUrl());
+            _push.QueueUserMessageToAdmin(chatMessage.ReceiverId, chatMessage.SenderId,
+                sender?.FullName ?? sender?.Email, chatMessage.Message);
         }
 
         private string BaseUrl()
