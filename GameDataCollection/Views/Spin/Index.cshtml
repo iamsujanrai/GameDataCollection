@@ -300,6 +300,18 @@
             backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
         }
         .preview-bar a { color: #ffd700; font-weight: 700; text-decoration: none; }
+
+        /* Christmas sound on/off */
+        .sound-btn {
+            position: fixed; right: 14px; top: max(14px, env(safe-area-inset-top)); z-index: 20;
+            width: 42px; height: 42px; border-radius: 50%;
+            border: 1px solid rgba(255,255,255,.3); background: rgba(0,0,0,.25); color: #fff;
+            font-size: 17px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        }
+        .sound-btn.off { color: rgba(255,255,255,.55); }
+        .preview-bar ~ .sound-btn { top: 50px; }
     </style>
 </head>
 <body class="theme-@theme">
@@ -318,6 +330,11 @@
 @{ ViewData["Tab"] = "spin"; ViewData["TabTheme"] = "dark"; }
 <partial name="_UserTabBar" />
 <style>body { padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }</style>
+
+@if (xmas)
+{
+    <button type="button" class="sound-btn" id="soundBtn" aria-label="Turn sound off" title="Sound on"><i class="fas fa-volume-up"></i></button>
+}
 
 <!-- Stars, or falling snow at Christmas -->
 <div class="@(xmas ? "snow" : "stars")" id="stars"></div>
@@ -410,6 +427,129 @@ else
     const THEME   = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(theme));
     const PREVIEW = @(preview ? "true" : "false");
     const XMAS    = THEME === 'christmas';
+
+    // ── Christmas sounds, made in the browser with Web Audio ──
+    // Bells tick as slices pass the pointer, sleigh bells while spinning,
+    // "Jingle Bells" on a win. Phones only allow sound after a tap, so it starts on SPIN.
+    const XmasSound = (function () {
+        const KEY = 'spinSoundMuted';
+        let ctx = null, out = null, noise = null, lastTick = 0;
+        let muted = false;
+        try { muted = localStorage.getItem(KEY) === '1'; } catch (e) { }
+
+        function ready() {
+            if (!XMAS || muted) return false;
+            if (!ctx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return false;
+                ctx = new AC();
+                out = ctx.createGain();
+                out.gain.value = 0.55;
+                out.connect(ctx.destination);
+            }
+            if (ctx.state === 'suspended') ctx.resume();
+            return true;
+        }
+
+        // A bell: a few sine partials that ring and fade
+        function bell(freq, t, dur, vol) {
+            [[1, 1], [2, 0.45], [3.01, 0.22], [4.17, 0.12], [5.43, 0.06]].forEach(function (p) {
+                const o = ctx.createOscillator(), g = ctx.createGain();
+                o.type = 'sine';
+                o.frequency.value = freq * p[0];
+                const end = t + dur / (0.6 + p[0] * 0.4);
+                g.gain.setValueAtTime(0.0001, t);
+                g.gain.exponentialRampToValueAtTime(vol * p[1], t + 0.006);
+                g.gain.exponentialRampToValueAtTime(0.0001, end);
+                o.connect(g); g.connect(out);
+                o.start(t); o.stop(end + 0.02);
+            });
+        }
+
+        // Sleigh bells: a quick shake of bright, filtered noise
+        function sleigh(t, vol) {
+            if (!noise) {
+                noise = ctx.createBuffer(1, ctx.sampleRate * 0.4, ctx.sampleRate);
+                const d = noise.getChannelData(0);
+                for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+            }
+            for (let k = 0; k < 3; k++) {
+                const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+                src.buffer = noise;
+                bp.type = 'bandpass'; bp.frequency.value = 7000 + k * 1200; bp.Q.value = 6;
+                const st = t + k * 0.045;
+                g.gain.setValueAtTime(0.0001, st);
+                g.gain.exponentialRampToValueAtTime(vol, st + 0.004);
+                g.gain.exponentialRampToValueAtTime(0.0001, st + 0.12);
+                src.connect(bp); bp.connect(g); g.connect(out);
+                src.start(st, Math.random() * 0.2); src.stop(st + 0.14);
+            }
+        }
+
+        const N = { C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, C6: 1046.5, G4: 392.0, C4: 261.63, E4: 329.63 };
+
+        return {
+            enabled: function () { return XMAS && !muted; },
+            unlock: function () { ready(); },
+            start: function () {
+                if (!ready()) return;
+                const t = ctx.currentTime;
+                sleigh(t, 0.5); sleigh(t + 0.18, 0.4);
+            },
+            // One slice went past the pointer
+            tick: function () {
+                if (!ready()) return;
+                const now = ctx.currentTime;
+                if (now - lastTick < 0.045) return;           // no machine-gun clicks when it's fast
+                lastTick = now;
+                bell(N.C6 * (Math.random() < 0.5 ? 1 : 1.122), now, 0.35, 0.09);
+                if (Math.random() < 0.35) sleigh(now, 0.12);
+            },
+            // "Jingle bells, jingle bells, jingle all the way"
+            win: function () {
+                if (!ready()) return;
+                const beat = 0.2, t0 = ctx.currentTime + 0.05;
+                const tune = [['E5', 1], ['E5', 1], ['E5', 2], ['E5', 1], ['E5', 1], ['E5', 2],
+                              ['E5', 1], ['G5', 1], ['C5', 1.5], ['D5', 0.5], ['E5', 4]];
+                let t = t0;
+                tune.forEach(function (n) {
+                    bell(N[n[0]], t, Math.max(0.5, n[1] * beat * 2.2), 0.22);
+                    t += n[1] * beat;
+                });
+                // Bass on the main beats and sleigh bells throughout
+                [['C4', 0], ['G4', 4], ['C4', 8], ['G4', 12]].forEach(function (b) { bell(N[b[0]], t0 + b[1] * beat, 1.0, 0.1); });
+                for (let i = 0; i < 16; i += 2) sleigh(t0 + i * beat, 0.18);
+            },
+            // A soft, falling "oh well"
+            lose: function () {
+                if (!ready()) return;
+                const t = ctx.currentTime + 0.05;
+                bell(N.G5, t, 0.9, 0.14); bell(N.E5, t + 0.28, 0.9, 0.13); bell(N.C5, t + 0.56, 1.4, 0.13);
+            },
+            toggle: function () {
+                muted = !muted;
+                try { localStorage.setItem(KEY, muted ? '1' : '0'); } catch (e) { }
+                if (!muted) { ready(); if (ctx) bell(N.E5, ctx.currentTime, 0.6, 0.15); }
+                return muted;
+            },
+            isMuted: function () { return muted; }
+        };
+    })();
+
+    // Sound on/off button (Christmas only)
+    (function () {
+        const btn = document.getElementById('soundBtn');
+        if (!btn) return;
+        function show() {
+            const m = XmasSound.isMuted();
+            btn.innerHTML = m ? '<i class="fas fa-volume-mute"></i>' : '<i class="fas fa-volume-up"></i>';
+            btn.classList.toggle('off', m);
+            btn.setAttribute('aria-label', m ? 'Turn sound on' : 'Turn sound off');
+            btn.title = m ? 'Sound off' : 'Sound on';
+        }
+        btn.addEventListener('click', function () { XmasSound.toggle(); show(); });
+        show();
+    })();
 
     // ── Background: falling snow at Christmas ────────────────
     if (XMAS) (function () {
@@ -846,8 +986,28 @@ else
         wheelCv.style.transform  = `rotate(${deg}deg)`;
     }
 
+    function wheelAngle() {
+        const m = getComputedStyle(wheelCv).transform;
+        if (!m || m === 'none') return 0;
+        const v = m.match(/matrix\(([^)]+)\)/);
+        if (!v) return 0;
+        const p = v[1].split(',').map(Number);
+        return (Math.atan2(p[1], p[0]) * 180 / Math.PI + 360) % 360;
+    }
+    function watchSlices(ms) {
+        const slice = 360 / segments.length;
+        const until = performance.now() + ms;
+        let last = Math.floor(wheelAngle() / slice);
+        (function frame() {
+            const now = Math.floor(wheelAngle() / slice);
+            if (now !== last) { XmasSound.tick(); last = now; }
+            if (performance.now() < until) requestAnimationFrame(frame);
+        })();
+    }
+
     async function spin() {
         if (isSpinning) return;
+        XmasSound.unlock();          // must happen inside the tap for phones to allow sound
         isSpinning = true;
         spinBtn.disabled = true;
         winnerEl.textContent = '';
@@ -895,13 +1055,18 @@ else
         if (delta <= 0) delta += 360;
         totalRotation += 5 * 360 + delta;
         setWheelRotation(totalRotation);
+        if (XmasSound.enabled()) {
+            XmasSound.start();
+            watchSlices(5100);
+        }
         pointer.classList.add('ticking');
         setTimeout(() => pointer.classList.remove('ticking'), 4600);
 
         setTimeout(() => {
             // A zero-amount slice (e.g. "Better Luck Next Time") isn't a win
             const isWin = Number(data.prizeAmount) > 0 || /%/.test(data.prizeLabel || '');
-            statusEl.textContent = isWin ? '🎉 Congratulations!' : '😔 Not this time';
+            if (isWin) XmasSound.win(); else XmasSound.lose();
+            statusEl.textContent = isWin ? (XMAS ? '🎄 Ho ho ho! Congratulations!' : '🎉 Congratulations!') : '😔 Not this time';
             winnerEl.textContent = isWin ? `You won: ${data.prizeLabel}!` : `${data.prizeLabel}`;
             winnerEl.className   = '';
             isSpinning = false;
