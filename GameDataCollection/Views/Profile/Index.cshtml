@@ -128,6 +128,16 @@
         </div>
     </div>
 
+    <!-- Account -->
+    <div class="label">Account</div>
+    <div class="card">
+        <div class="item"><span class="ico" style="background:#0084ff"><i class="fas fa-envelope"></i></span><span class="txt"><b>Email</b></span><span class="val">@(Model.Email ?? "—")</span></div>
+        @if (Model.AccountCreatedAt.HasValue)
+        {
+            <div class="item"><span class="ico" style="background:#31a24c"><i class="fas fa-calendar-check"></i></span><span class="txt"><b>Account created</b></span><span class="val local-date" data-utc="@Utc(Model.AccountCreatedAt.Value)">@Model.AccountCreatedAt.Value.ToString("MMM d, yyyy")</span></div>
+        }
+    </div>
+
     <!-- Game account -->
     <div class="label">Game account</div>
     <div class="card">
@@ -137,7 +147,7 @@
             <div class="item"><span class="ico" style="background:#0084ff"><i class="fas fa-id-badge"></i></span><span class="txt"><b>Game ID</b></span><span class="val">@(string.IsNullOrEmpty(gr.GameUserId) ? "—" : gr.GameUserId)</span></div>
             <div class="item"><span class="ico" style="background:#31a24c"><i class="fas fa-map-marker-alt"></i></span><span class="txt"><b>State</b></span><span class="val">@(gr.State?.Name ?? "—")</span></div>
             <div class="item"><span class="ico" style="background:#f7b928"><i class="fas fa-phone"></i></span><span class="txt"><b>Phone</b></span><span class="val">@(string.IsNullOrEmpty(gr.PhoneNumber) ? "—" : gr.PhoneNumber)</span></div>
-            <div class="item"><span class="ico" style="background:#65676b"><i class="fas fa-calendar-alt"></i></span><span class="txt"><b>Member since</b></span><span class="val">@gr.CreatedDateTime.ToString("MMM d, yyyy")</span></div>
+            <div class="item"><span class="ico" style="background:#65676b"><i class="fas fa-calendar-alt"></i></span><span class="txt"><b>Registered</b></span><span class="val">@gr.CreatedDateTime.ToString("MMM d, yyyy")</span></div>
         }
         else
         {
@@ -202,6 +212,10 @@
         if (isNaN(d)) return;
         el.textContent = d.toLocaleDateString([], { month: "short", day: "numeric", year: d.getFullYear() !== new Date().getFullYear() ? "numeric" : undefined })
             + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    });
+    document.querySelectorAll(".local-date").forEach(function (el) {
+        var d = new Date(el.dataset.utc);
+        if (!isNaN(d)) el.textContent = d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
     });
     var more = document.getElementById("show-more");
     if (more) more.addEventListener("click", function () {

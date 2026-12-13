@@ -11,6 +11,9 @@ namespace GameDataCollection.ViewModels
         public int GrantedSpinsRemaining { get; set; }
         public DateTime? NextSpinAvailableAt { get; set; }
         public GameRecord? GameRecord { get; set; }
+
+        /// <summary>When the login account was created (UTC); see AccountCreatedDate.</summary>
+        public DateTime? AccountCreatedAt { get; set; }
         public List<SpinHistory> SpinHistory { get; set; } = new();
 
         /// <summary>Who the dashboard message card talks to; null when no admin account exists.</summary>

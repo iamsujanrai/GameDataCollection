@@ -112,6 +112,7 @@ namespace GameDataCollection.Controllers
                 }
 
                 await _userManager.AddToRoleAsync(user, Roles.User);
+                await AccountCreatedDate.StampAsync(_userManager, user, DateTime.UtcNow);
                 await _signInManager.SignInAsync(user, isPersistent: true);
 
                 // Welcome email in the background so the page doesn't wait on the mail server
