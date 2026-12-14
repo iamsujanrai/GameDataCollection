@@ -22,5 +22,10 @@ namespace GameDataCollection.ViewModels
         [DataType(DataType.Password)]
         [Display(Name = "Confirm Password")]
         public string ConfirmPassword { get; set; }
+
+        /// <summary>Optional: the referral code (or email) of the person who invited them.</summary>
+        [StringLength(256)]
+        [Display(Name = "Referral code")]
+        public string? ReferralCode { get; set; }
     }
 }

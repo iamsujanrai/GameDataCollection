@@ -83,6 +83,36 @@
         .empty { padding: 18px; text-align: center; color: var(--muted); font-size: 14px; }
         .more { display: block; width: 100%; padding: 12px; color: var(--blue); font-weight: 600; font-size: 14px; border-top: 1px solid var(--line); }
         .bottom-gap { height: 24px; }
+
+        /* ── Referrals ── */
+        .ref { padding: 14px; border-bottom: 1px solid var(--line); }
+        .ref > small { font-size: 13px; color: var(--muted); }
+        .ref-row { display: flex; align-items: center; gap: 10px; margin: 6px 0 8px; }
+        .ref-code {
+            flex: 1; min-width: 0; text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 24px; font-weight: 800; letter-spacing: 4px; color: var(--blue);
+            background: #e7f3ff; border: 2px dashed #9ccdff; border-radius: 12px; padding: 8px 10px;
+            user-select: all; -webkit-user-select: all;
+        }
+        .copy-btn {
+            background: var(--blue); color: #fff; font-weight: 700; font-size: 14px;
+            padding: 12px 16px; border-radius: 12px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
+        }
+        .copy-btn:active, .share-btn:active { transform: scale(.98); }
+        .copy-btn.done { background: #31a24c; }
+        .ref p { font-size: 13px; color: var(--muted); line-height: 1.4; }
+        .share-btn {
+            width: 100%; margin-top: 10px; padding: 10px; border-radius: 10px;
+            background: #e4e6eb; color: var(--text); font-weight: 600; font-size: 14px;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .item .ico.person { background: linear-gradient(135deg, #0084ff, #a033ff); font-size: 14px; font-weight: 700; }
+        .toast {
+            position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translate(-50%, 10px);
+            background: rgba(0,0,0,.82); color: #fff; font-size: 14px; padding: 9px 16px; border-radius: 20px;
+            opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50; white-space: nowrap;
+        }
+        .toast.show { opacity: 1; transform: translate(-50%, 0); }
     </style>
 </head>
 <body>
@@ -135,6 +165,56 @@
         @if (Model.AccountCreatedAt.HasValue)
         {
             <div class="item"><span class="ico" style="background:#31a24c"><i class="fas fa-calendar-check"></i></span><span class="txt"><b>Account created</b></span><span class="val local-date" data-utc="@Utc(Model.AccountCreatedAt.Value)">@Model.AccountCreatedAt.Value.ToString("MMM d, yyyy")</span></div>
+        }
+    </div>
+
+    <!-- Referrals -->
+    <div class="label">Refer friends</div>
+    <div class="card">
+        <div class="ref">
+            <small>Your referral code</small>
+            <div class="ref-row">
+                <span class="ref-code">@Model.ReferralCode</span>
+                <button class="copy-btn" type="button" data-copy="@Model.ReferralCode" data-done="Code copied"><i class="fas fa-copy"></i> Copy</button>
+            </div>
+            <p>Friends enter this code in <b>Referred by</b> when they sign up.</p>
+            <button class="share-btn" type="button" id="share-link" data-link="@Model.ReferralLink"><i class="fas fa-share-alt"></i> Share invite link</button>
+        </div>
+        <div class="item">
+            <span class="ico" style="background:#f02849"><i class="fas fa-user-friends"></i></span>
+            <span class="txt"><b>Referred by</b></span>
+            <span class="val">@(Model.ReferredBy?.Name ?? "—")</span>
+        </div>
+    </div>
+
+    <div class="label">People you referred@(Model.Referred.Count > 0 ? $" ({Model.Referred.Count})" : "")</div>
+    <div class="card" id="referred">
+        @if (Model.Referred.Any())
+        {
+            var r = 0;
+            foreach (var p in Model.Referred)
+            {
+                var pInitials = string.Concat(p.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+                <div class="item@(r >= 5 ? " extra" : "")" @(r >= 5 ? "hidden" : "")>
+                    <span class="ico person">@(string.IsNullOrEmpty(pInitials) ? "?" : pInitials)</span>
+                    <span class="txt">
+                        <b>@p.Name</b>
+                        @if (p.JoinedUtc.HasValue)
+                        {
+                            <small>Joined <span class="local-date" data-utc="@Utc(p.JoinedUtc.Value)">@p.JoinedUtc.Value.ToString("MMM d, yyyy")</span></small>
+                        }
+                    </span>
+                </div>
+                r++;
+            }
+            if (Model.Referred.Count > 5)
+            {
+                <button class="more" id="show-more-referred" type="button">See all @Model.Referred.Count</button>
+            }
+        }
+        else
+        {
+            <div class="empty">No one yet. Share your code to invite friends!</div>
         }
     </div>
 
@@ -213,10 +293,58 @@
         var d = new Date(el.dataset.utc);
         if (!isNaN(d)) el.textContent = d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
     });
-    var more = document.getElementById("show-more");
-    if (more) more.addEventListener("click", function () {
-        document.querySelectorAll("#wins .extra").forEach(function (el) { el.hidden = false; });
-        more.remove();
+    function seeAll(btnId, listSel) {
+        var b = document.getElementById(btnId);
+        if (b) b.addEventListener("click", function () {
+            document.querySelectorAll(listSel + " .extra").forEach(function (el) { el.hidden = false; });
+            b.remove();
+        });
+    }
+    seeAll("show-more", "#wins");
+    seeAll("show-more-referred", "#referred");
+
+    // ── Referral code: copy / share ──
+    var toastEl = null, toastTimer = null;
+    function toast(text) {
+        if (!toastEl) { toastEl = document.createElement("div"); toastEl.className = "toast"; document.body.appendChild(toastEl); }
+        toastEl.textContent = text;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 1800);
+    }
+    function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext)
+            return navigator.clipboard.writeText(text).catch(function () { return legacyCopy(text); });
+        return legacyCopy(text);
+    }
+    function legacyCopy(text) {
+        var t = document.createElement("textarea");
+        t.value = text; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+        document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+        var ok = false; try { ok = document.execCommand("copy"); } catch (e) { }
+        t.remove();
+        return ok ? Promise.resolve() : Promise.reject();
+    }
+    document.querySelectorAll(".copy-btn").forEach(function (b) {
+        var label = b.innerHTML;
+        b.addEventListener("click", function () {
+            copyText(b.dataset.copy).then(function () {
+                b.classList.add("done"); b.innerHTML = '<i class="fas fa-check"></i> Copied';
+                toast(b.dataset.done || "Copied");
+                setTimeout(function () { b.classList.remove("done"); b.innerHTML = label; }, 1800);
+            }, function () { toast("Couldn't copy. Press and hold the code to copy it."); });
+        });
+    });
+    var share = document.getElementById("share-link");
+    if (share) share.addEventListener("click", function () {
+        var link = share.dataset.link;
+        var code = document.querySelector(".ref-code").textContent.trim();
+        var text = "Join me on Aliya Gaming! Sign up with my referral code " + code + ".";
+        if (navigator.share) {
+            navigator.share({ title: "Aliya Gaming", text: text, url: link }).catch(function () { });
+        } else {
+            copyText(link).then(function () { toast("Invite link copied"); }, function () { toast("Couldn't copy the link"); });
+        }
     });
 </script>
 </body>

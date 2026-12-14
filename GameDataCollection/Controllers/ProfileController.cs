@@ -41,6 +41,8 @@ namespace GameDataCollection.Controllers
             var (freeSpins, grantedSpins) = await _spinService.GetSpinsRemainingAsync(user.Id);
             int total = freeSpins + grantedSpins;
 
+            var referralCode = await Referrals.GetOrCreateCodeAsync(_userManager, _db, user);
+
             var vm = new UserDashboardViewModel
             {
                 UserId = user.Id,
@@ -52,7 +54,11 @@ namespace GameDataCollection.Controllers
                 SpinsRemainingToday = total,
                 FreeSpinsRemaining = freeSpins,
                 GrantedSpinsRemaining = grantedSpins,
-                NextSpinAvailableAt = total == 0 ? await _spinService.GetNextSpinAvailableAtAsync(user.Id) : null
+                NextSpinAvailableAt = total == 0 ? await _spinService.GetNextSpinAvailableAtAsync(user.Id) : null,
+                ReferralCode = referralCode,
+                ReferralLink = $"{Request.Scheme}://{Request.Host}/GameRecord/Create?ref={Uri.EscapeDataString(referralCode)}",
+                ReferredBy = await Referrals.GetReferrerAsync(_db, user.Id),
+                Referred = await Referrals.GetReferredAsync(_db, user.Id)
             };
             return View(vm);
         }

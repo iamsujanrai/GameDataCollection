@@ -46,13 +46,14 @@ namespace GameDataCollection.Controllers
         [HttpGet]
         [AllowAnonymous]
 
-        public IActionResult Create()
+        public IActionResult Create(string? @ref = null)
         {
             // Already logged in: nothing to sign up for
             if (User.Identity?.IsAuthenticated == true)
                 return User.IsInRole("Admin") ? Redirect("/Chat/AdminChat") : Redirect("/Chat/Index");
 
-            return View(new RegisterViewModel());
+            // An invite link (/GameRecord/Create?ref=CODE) fills in the referral code
+            return View(new RegisterViewModel { ReferralCode = @ref?.Trim() });
         }
 
         // Sign-up: full name, email and a password the user chooses. Creates the login
@@ -64,8 +65,22 @@ namespace GameDataCollection.Controllers
         {
             vm.FullName = vm.FullName?.Trim() ?? "";
             vm.Email = vm.Email?.Trim() ?? "";
+            vm.ReferralCode = string.IsNullOrWhiteSpace(vm.ReferralCode) ? null : vm.ReferralCode.Trim();
             if (!ModelState.IsValid)
                 return View(vm);
+
+            // Referral code is optional, but if one is typed it has to belong to someone
+            User? referrer = null;
+            if (vm.ReferralCode != null)
+            {
+                referrer = await Referrals.FindReferrerAsync(_userManager, _context, vm.ReferralCode);
+                if (referrer == null)
+                {
+                    ModelState.AddModelError(nameof(RegisterViewModel.ReferralCode),
+                        "We couldn't find that referral code. Check it, or leave it empty.");
+                    return View(vm);
+                }
+            }
 
             try
             {
@@ -114,6 +129,9 @@ namespace GameDataCollection.Controllers
 
                 await _userManager.AddToRoleAsync(user, Roles.User);
                 await AccountCreatedDate.StampAsync(_userManager, user, DateTime.UtcNow);
+                if (referrer != null)
+                    await Referrals.SetReferredByAsync(_userManager, user, referrer);
+                await Referrals.GetOrCreateCodeAsync(_userManager, _context, user);
                 await _signInManager.SignInAsync(user, isPersistent: true);
 
                 // Welcome email in the background so the page doesn't wait on the mail server

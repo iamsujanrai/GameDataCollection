@@ -68,6 +68,8 @@
         .field.invalid .control input:focus { box-shadow: 0 0 0 3px rgba(217,48,37,.15); }
         .err { display: block; color: var(--red); font-size: 13px; margin: 5px 4px 0; }
         .err:empty { display: none; }
+        .hint { display: block; color: var(--muted); font-size: 12px; margin: 5px 4px 0; }
+        .field.invalid .hint { display: none; }
         .eye {
             position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
             width: 38px; height: 38px; border-radius: 50%; background: none; color: #8a8d91; font-size: 16px;
@@ -197,6 +199,16 @@
                 <span asp-validation-for="ConfirmPassword" class="err"></span>
             </div>
 
+            <div class="field@(Err("ReferralCode"))">
+                <div class="control">
+                    <i class="fas fa-gift lead"></i>
+                    <input asp-for="ReferralCode" type="text" placeholder="Referred by (code, optional)" autocomplete="off"
+                           autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="256" />
+                </div>
+                <span class="hint">Got a referral code from a friend? Enter it here.</span>
+                <span asp-validation-for="ReferralCode" class="err"></span>
+            </div>
+
             <div class="captcha"><div class="g-recaptcha" data-sitekey="6LeK_i0rAAAAAG8pW6581Xrzu130Tn0GgnEwwxlQ"></div></div>
 
             <button type="submit" class="submit" id="submit-btn">
@@ -220,6 +232,7 @@
             var email = document.getElementById("Email");
             var pw = document.getElementById("Password");
             var pw2 = document.getElementById("ConfirmPassword");
+            var refCode = document.getElementById("ReferralCode");
             var match = document.getElementById("match");
             var btn = document.getElementById("submit-btn");
 
@@ -271,7 +284,7 @@
             passwordOk();
 
             // Clear a field's server error once the user edits it
-            [name, email, pw, pw2].forEach(function (i) {
+            [name, email, pw, pw2, refCode].forEach(function (i) {
                 i.addEventListener("input", function () {
                     var f = i.closest(".field");
                     f.classList.remove("invalid");
