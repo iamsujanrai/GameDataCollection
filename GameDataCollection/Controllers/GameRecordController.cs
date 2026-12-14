@@ -89,7 +89,8 @@ namespace GameDataCollection.Controllers
                     .AnyAsync(u => u.NormalizedEmail == normalized || u.NormalizedUserName == normalized);
                 if (exists)
                 {
-                    ModelState.AddModelError(nameof(RegisterViewModel.Email), "An account with this email already exists. Log in instead.");
+                    // The page offers to log in or reset the password for this email
+                    ViewBag.ExistingEmail = vm.Email;
                     return View(vm);
                 }
 
