@@ -55,7 +55,7 @@
                         <th>Game ID</th>
                         <th>Entry Date</th>
                         <th>Expiry Date</th>
-                        <th class="text-right">Actions</th>
+                        <th class="text-right ag-actions">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -82,7 +82,7 @@
                                     @item.ExpiryDateTime.ToString("MMM d, yyyy")
                                 }
                             </td>
-                            <td class="text-right text-nowrap">
+                            <td class="text-right text-nowrap ag-actions">
                                 <a href="@Url.Action("Edit", "GameRecord", new { id = item.Id })" class="btn btn-sm btn-outline-primary" title="Edit">
                                     <i class="fas fa-pen"></i>
                                 </a>

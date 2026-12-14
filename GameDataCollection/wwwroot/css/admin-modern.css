@@ -123,8 +123,15 @@ a:hover { color: var(--ag-blue-dark); }
 /* ── Cards ── */
 .card {
     border: 0; border-radius: 14px; box-shadow: var(--ag-card-shadow);
-    margin-bottom: 18px; overflow: hidden;
+    margin-bottom: 18px;
 }
+/* Round the inner edges instead of clipping the card, so nothing wide gets cut off */
+.card > .card-header:first-child { border-radius: 14px 14px 0 0; }
+.card > .card-footer:last-child { border-radius: 0 0 14px 14px; }
+.card > .card-body:last-child { border-radius: 0 0 14px 14px; }
+/* Wide tables scroll sideways inside their card (Actions stays reachable) */
+.card-body:has(> table), .card-body:has(> .dataTables_wrapper) { overflow-x: auto; }
+.dataTables_wrapper .table td, .dataTables_wrapper .table th { white-space: nowrap; }
 .card-header {
     background: #fff !important; color: var(--ag-text) !important;
     border-bottom: 1px solid #eef0f2 !important; padding: 14px 18px;
@@ -238,3 +245,13 @@ label { font-weight: 600; color: #3a3b3c; }
     .dataTables_wrapper .dataTables_filter, .dataTables_wrapper .dataTables_filter label, .dataTables_wrapper .dataTables_filter input { width: 100%; margin: 0; }
 }
 .content-wrapper { overflow-x: hidden; }
+
+/* Keep the Actions column pinned to the right edge of wide tables, so Edit/Delete are always visible */
+.table .ag-actions {
+    position: sticky; right: 0; z-index: 1;
+    background: #fff;
+    box-shadow: -8px 0 10px -8px rgba(0,0,0,.18);
+}
+.table thead .ag-actions { background: #f7f8fa; }
+.table-striped tbody tr:nth-of-type(odd) > .ag-actions { background: #fbfbfc; }
+.table-hover tbody tr:hover > .ag-actions { background: #f2f7ff; }
