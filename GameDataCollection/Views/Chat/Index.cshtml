@@ -107,6 +107,9 @@
         .bubble.big { background: transparent !important; font-size: 40px; line-height: 1.1; padding: 2px 0; }
         .row.pending .stack { opacity: .55; }
         .status { font-size: 11px; color: var(--muted); margin-top: 2px; text-align: right; }
+        /* "Seen" under your latest message the other person has read */
+        .seen { align-self: flex-end; font-size: 11px; color: var(--muted); margin: 3px 4px 0; display: flex; align-items: center; gap: 4px; }
+        .seen i { color: var(--blue); font-size: 11px; }
 
         /* ── Composer ── */
         .composer {
@@ -142,7 +145,14 @@
         #lightbox { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 50; align-items: center; justify-content: center; }
         #lightbox.open { display: flex; }
         #lightbox img { max-width: 96vw; max-height: 90vh; border-radius: 6px; }
-        #lightbox .close-lb { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 18px; color: #fff; font-size: 30px; }
+        /* Photo viewer: a clear close button; Back closes the photo instead of leaving the chat */
+        .lb-close {
+            position: absolute; top: max(14px, env(safe-area-inset-top)); left: 14px; z-index: 1;
+            width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer;
+            background: rgba(255,255,255,.16); color: #fff; font-size: 20px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .lb-close:hover { background: rgba(255,255,255,.28); }
     </style>
 </head>
 <body>
@@ -189,7 +199,7 @@
 <partial name="_UserTabBar" />
 
 <!-- Lightbox -->
-<div id="lightbox"><button class="close-lb" aria-label="Close">&times;</button><img alt="" /></div>
+<div id="lightbox"><button type="button" class="lb-close" aria-label="Close photo"><i class="fas fa-times"></i></button><img alt="" /></div>
 
 <script src="~/js/message-sound.js" asp-append-version="true"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
@@ -231,6 +241,7 @@
         row.title = date.toLocaleString();
         row.dataset.t = date.getTime();
         row.dataset.mine = mine ? "1" : "0";
+        if (mine) row.dataset.read = m.isRead ? "1" : "0";
 
         if (!mine) {
             const face = document.createElement("div");
@@ -300,6 +311,7 @@
         messagesEl.appendChild(res.frag);
         lastShown = res.last;
         lastRow = res.lastEl;
+        updateSeen();
         return res.lastEl;
     }
 
@@ -358,6 +370,7 @@
                     const res = build(data.messages, null, null);
                     joinBoundary(res);
                     intro.after(res.frag);
+                    if (!messagesEl.querySelector(".seen")) updateSeen();
                     updateTop();
                     messagesEl.scrollTop = messagesEl.scrollHeight - oldHeight + oldTop;   // stay where you were
                 } else {
@@ -391,9 +404,40 @@
         const stick = nearBottom;
         appendMessages([msg]);
         if (stick) scrollToEnd();
-        conn.invoke("MarkRead", adminId).catch(() => { });
+        markReadIfVisible();
     });
     conn.start().catch(() => { });
+
+    // Only tell the admin "Seen" when the chat is actually on screen
+    let unreadWhileHidden = false;
+    function markReadIfVisible() {
+        if (document.visibilityState === "visible") { unreadWhileHidden = false; conn.invoke("MarkRead", adminId).catch(() => { }); }
+        else unreadWhileHidden = true;
+    }
+    document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible" && unreadWhileHidden) markReadIfVisible();
+    });
+
+    // ── "Seen" ───────────────────────────────────────────────────────────
+    // One "Seen" line, under your latest message that the other person has read
+    function updateSeen() {
+        messagesEl.querySelectorAll(".seen").forEach(e => e.remove());
+        const read = messagesEl.querySelectorAll('.row.mine[data-read="1"]');
+        const last = read[read.length - 1];
+        if (!last) return;
+        const stick = nearBottom;
+        const s = document.createElement("div");
+        s.className = "seen";
+        s.innerHTML = '<i class="fas fa-eye"></i> Seen';
+        last.after(s);
+        if (stick) scrollToEnd();
+    }
+    conn.on("MessagesRead", function (e) {
+        if (!e || e.readerId !== adminId) return;
+        messagesEl.querySelectorAll(".row.mine").forEach(r => { r.dataset.read = "1"; });
+        updateSeen();
+    });
+
 
     // ── Sending (a plain POST, so it works even without the live connection) ──
     let pendingPhoto = null, sending = false;
@@ -450,6 +494,8 @@
             row.classList.remove("pending");
         } catch {
             row.classList.remove("pending");
+            row.dataset.read = "0";
+            updateSeen();
             const status = document.createElement("div");
             status.className = "status";
             status.style.color = "#d93025";
@@ -492,10 +538,27 @@
         }
     });
 
-    // ── Lightbox ─────────────────────────────────────────────────────────
+    // ── Photo viewer ──────────────────────────────────────────────────────
+    // Opening a photo adds a history step, so the phone's Back button (or ×) closes the
+    // photo and stays in the chat instead of leaving the page.
     const lightbox = $("lightbox");
-    function openLightbox(src) { lightbox.querySelector("img").src = src; lightbox.classList.add("open"); }
-    lightbox.addEventListener("click", () => lightbox.classList.remove("open"));
+    let lbOpen = false;
+    function openLightbox(src) {
+        lightbox.querySelector("img").src = src;
+        lightbox.classList.add("open");
+        if (!lbOpen) {
+            lbOpen = true;
+            history.pushState(Object.assign({}, history.state, { lightbox: true }), "");
+        }
+    }
+    function hideLightbox() { lightbox.classList.remove("open"); lbOpen = false; }
+    function closeLightbox() {
+        if (!lbOpen) return;
+        if (history.state && history.state.lightbox) history.back(); else hideLightbox();
+    }
+    window.addEventListener("popstate", () => { if (lbOpen) hideLightbox(); });
+    lightbox.addEventListener("click", closeLightbox);          // tap anywhere, or the ×
+    document.addEventListener("keydown", e => { if (e.key === "Escape") closeLightbox(); });
 
     // ── Install as an app ────────────────────────────────────────────────
     let deferredPrompt;

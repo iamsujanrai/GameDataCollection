@@ -127,6 +127,9 @@
         .row .stack { display: flex; flex-direction: column; gap: 2px; max-width: min(70%, 520px); }
         .row.mine .stack { align-items: flex-end; }
         .row .stack .bubble { max-width: 100%; }
+        /* "Seen" under your latest message the other person has read */
+        .seen { align-self: flex-end; font-size: 11px; color: var(--muted); margin: 3px 4px 0; display: flex; align-items: center; gap: 4px; }
+        .seen i { color: var(--blue); font-size: 11px; }
 
         .placeholder {
             flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -156,6 +159,14 @@
         .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.9); display: none; align-items: center; justify-content: center; z-index: 50; cursor: zoom-out; }
         .lightbox.open { display: flex; }
         .lightbox img { max-width: 94vw; max-height: 94vh; border-radius: 6px; }
+        /* Photo viewer: a clear close button; Back closes the photo instead of leaving the chat */
+        .lb-close {
+            position: absolute; top: max(14px, env(safe-area-inset-top)); left: 14px; z-index: 1;
+            width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer;
+            background: rgba(255,255,255,.16); color: #fff; font-size: 20px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .lb-close:hover { background: rgba(255,255,255,.28); }
 
         /* ── Phones: list and chat take turns ── */
         @@media (max-width: 767px) {
@@ -230,7 +241,7 @@
     </main>
 </div>
 
-<div class="lightbox" id="lightbox"><img alt="" /></div>
+<div class="lightbox" id="lightbox"><button type="button" class="lb-close" aria-label="Close photo"><i class="fas fa-times"></i></button><img alt="" /></div>
 
 <script src="~/js/message-sound.js" asp-append-version="true"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
@@ -359,6 +370,7 @@
         row.title = date.toLocaleString();
         row.dataset.t = date.getTime();
         row.dataset.mine = mine ? "1" : "0";
+        if (mine) row.dataset.read = m.isRead ? "1" : "0";
         const stack = document.createElement("div");
         stack.className = "stack";
 
@@ -415,6 +427,7 @@
         const res = build([m], lastShown);
         messagesEl.appendChild(res.frag);
         lastShown = res.last;
+        updateSeen();
     }
 
     // Older page goes above: drop the separator/gap that only existed because the page started there
@@ -450,6 +463,7 @@
                     const res = build(data.messages, null);
                     joinBoundary(res.last);
                     topEl.after(res.frag);
+                    if (!messagesEl.querySelector(".seen")) updateSeen();
                     messagesEl.scrollTop = messagesEl.scrollHeight - oldHeight + oldTop;   // stay where you were
                 }
                 updateTop(($("head-name").textContent));
@@ -519,6 +533,7 @@
                 const res = build(data.messages, null);
                 messagesEl.appendChild(res.frag);
                 lastShown = res.last;
+                updateSeen();
                 if (!data.messages.length) {
                     const empty = document.createElement("div");
                     empty.className = "placeholder";
@@ -550,6 +565,7 @@
         if (history.state && history.state.userId) history.back(); else { history.replaceState({}, "", location.pathname); closeChat(); }
     });
     window.addEventListener("popstate", e => {
+        if (lbOpen) return;                    // that Back closed a photo (handled below)
         const id = (e.state && e.state.userId) || new URLSearchParams(location.search).get("userId");
         if (id) openChat(id, false); else closeChat();
     });
@@ -585,11 +601,41 @@
             const stick = nearBottom || !fromUser;
             addMessage(msg);
             if (stick) scrollToEnd();
-            if (fromUser) conn.invoke("MarkRead", otherId).catch(() => { });
+            if (fromUser) markReadIfVisible(otherId);
         } else if (fromUser) {
             c.unread = (c.unread || 0) + 1;
         }
         renderList();
+    });
+
+    // Only tell the user "Seen" when their chat is actually on screen
+    let unreadWhileHidden = null;
+    function markReadIfVisible(userId) {
+        if (document.visibilityState === "visible") { unreadWhileHidden = null; conn.invoke("MarkRead", userId).catch(() => { }); }
+        else unreadWhileHidden = userId;
+    }
+    document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible" && unreadWhileHidden && unreadWhileHidden === currentId) markReadIfVisible(currentId);
+    });
+
+    // ── "Seen" ───────────────────────────────────────────────────────────
+    // One "Seen" line, under your latest message that the other person has read
+    function updateSeen() {
+        messagesEl.querySelectorAll(".seen").forEach(e => e.remove());
+        const read = messagesEl.querySelectorAll('.row.mine[data-read="1"]');
+        const last = read[read.length - 1];
+        if (!last) return;
+        const stick = nearBottom;
+        const s = document.createElement("div");
+        s.className = "seen";
+        s.innerHTML = '<i class="fas fa-eye"></i> Seen';
+        last.after(s);
+        if (stick) scrollToEnd();
+    }
+    conn.on("MessagesRead", function (e) {
+        if (!e || e.readerId !== currentId) return;
+        messagesEl.querySelectorAll(".row.mine").forEach(r => { r.dataset.read = "1"; });
+        updateSeen();
     });
 
     setConn("Connecting…");
@@ -655,11 +701,27 @@
         updateSendState();
     });
 
-    // ── Lightbox ─────────────────────────────────────────────────────────
+    // ── Photo viewer ──────────────────────────────────────────────────────
+    // Opening a photo adds a history step, so the phone's Back button (or ×) closes the
+    // photo and stays in the chat instead of leaving the page.
     const lightbox = $("lightbox");
-    function openLightbox(src) { lightbox.querySelector("img").src = src; lightbox.classList.add("open"); }
-    lightbox.addEventListener("click", () => lightbox.classList.remove("open"));
-    document.addEventListener("keydown", e => { if (e.key === "Escape") lightbox.classList.remove("open"); });
+    let lbOpen = false;
+    function openLightbox(src) {
+        lightbox.querySelector("img").src = src;
+        lightbox.classList.add("open");
+        if (!lbOpen) {
+            lbOpen = true;
+            history.pushState(Object.assign({}, history.state, { lightbox: true }), "");
+        }
+    }
+    function hideLightbox() { lightbox.classList.remove("open"); lbOpen = false; }
+    function closeLightbox() {
+        if (!lbOpen) return;
+        if (history.state && history.state.lightbox) history.back(); else hideLightbox();
+    }
+    window.addEventListener("popstate", () => { if (lbOpen) hideLightbox(); });
+    lightbox.addEventListener("click", closeLightbox);          // tap anywhere, or the ×
+    document.addEventListener("keydown", e => { if (e.key === "Escape") closeLightbox(); });
 
     // ── Start ────────────────────────────────────────────────────────────
     renderList();

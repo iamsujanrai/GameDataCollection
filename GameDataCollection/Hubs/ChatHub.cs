@@ -94,7 +94,12 @@ namespace GameDataCollection.Hubs
                 .Where(m => m.SenderId == senderId && m.ReceiverId == receiverId && !m.IsRead)
                 .ToListAsync();
             foreach (var m in messages) m.IsRead = true;
-            if (messages.Count > 0) await _db.SaveChangesAsync();
+            if (messages.Count > 0)
+            {
+                await _db.SaveChangesAsync();
+                // The sender's chat shows "Seen" under their messages
+                await Clients.User(senderId).SendAsync("MessagesRead", new { readerId = receiverId });
+            }
         }
 
         // A message from the admin goes to the user's registered email and phone;

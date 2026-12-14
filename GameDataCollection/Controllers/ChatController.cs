@@ -48,10 +48,12 @@ namespace GameDataCollection.Controllers
             var adminId = admins.FirstOrDefault()?.Id;
             if (adminId == null) return NotFound("No admin account found.");
 
-            // Opening the chat reads the admin's messages
-            await _db.ChatMessages
+            // Opening the chat reads the admin's messages; the admin's chat shows "Seen"
+            var read = await _db.ChatMessages
                 .Where(m => m.SenderId == adminId && m.ReceiverId == userId && !m.IsRead)
                 .ExecuteUpdateAsync(s => s.SetProperty(m => m.IsRead, true));
+            if (read > 0)
+                await _hub.Clients.User(adminId).SendAsync("MessagesRead", new { readerId = userId });
 
             ViewBag.AdminId = adminId;
             ViewBag.UserId = userId;
@@ -77,7 +79,7 @@ namespace GameDataCollection.Controllers
             var page = await query
                 .OrderByDescending(m => m.Id)
                 .Take(MessagesPageSize + 1)
-                .Select(m => new { m.Id, m.SenderId, m.Message, m.ImagePath, m.SentAt })
+                .Select(m => new { m.Id, m.SenderId, m.Message, m.ImagePath, m.SentAt, m.IsRead })
                 .ToListAsync();
             var hasMore = page.Count > MessagesPageSize;
             if (hasMore) page.RemoveAt(page.Count - 1);
@@ -92,7 +94,8 @@ namespace GameDataCollection.Controllers
                     senderId = m.SenderId,
                     message = m.Message,
                     imagePath = m.ImagePath,
-                    sentAtUtc = DateTime.SpecifyKind(m.SentAt, DateTimeKind.Utc)
+                    sentAtUtc = DateTime.SpecifyKind(m.SentAt, DateTimeKind.Utc),
+                    isRead = m.IsRead
                 })
             });
         }
@@ -179,7 +182,7 @@ namespace GameDataCollection.Controllers
             var page = await query
                 .OrderByDescending(m => m.Id)
                 .Take(MessagesPageSize + 1)
-                .Select(m => new { m.Id, m.SenderId, m.Message, m.ImagePath, m.SentAt })
+                .Select(m => new { m.Id, m.SenderId, m.Message, m.ImagePath, m.SentAt, m.IsRead })
                 .ToListAsync();
             var hasMore = page.Count > MessagesPageSize;
             if (hasMore) page.RemoveAt(page.Count - 1);
@@ -188,9 +191,11 @@ namespace GameDataCollection.Controllers
             // Opening the conversation reads all of the user's messages, loaded or not
             if (beforeId == null)
             {
-                await _db.ChatMessages
+                var read = await _db.ChatMessages
                     .Where(m => m.SenderId == userId && m.ReceiverId == adminId && !m.IsRead)
                     .ExecuteUpdateAsync(s => s.SetProperty(m => m.IsRead, true));
+                if (read > 0)
+                    await _hub.Clients.User(userId).SendAsync("MessagesRead", new { readerId = adminId });
             }
 
             return Json(new
@@ -202,7 +207,8 @@ namespace GameDataCollection.Controllers
                     senderId = m.SenderId,
                     message = m.Message,
                     imagePath = m.ImagePath,
-                    sentAtUtc = DateTime.SpecifyKind(m.SentAt, DateTimeKind.Utc)
+                    sentAtUtc = DateTime.SpecifyKind(m.SentAt, DateTimeKind.Utc),
+                    isRead = m.IsRead
                 })
             });
         }
