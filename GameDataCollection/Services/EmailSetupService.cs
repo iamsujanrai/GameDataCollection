@@ -65,6 +65,12 @@ namespace GameDataCollection.Services
             }
         }
 
+        public void Update(Email email)
+        {
+            ArgumentNullException.ThrowIfNull(email);
+            _emailRepo.Update(email);
+        }
+
         public void ToggleStatus(Email email)
         {
             try

@@ -1,53 +1,79 @@
-﻿@model GameDataCollection.ViewModels.EmailIndexViewModel;
-
-<div class="card">
-    <div class="card-header">
-        <h3 class="card-title">Games</h3>
-    </div>
-    <!-- /.card-header -->
-    <div class="card-body">
-        <table id="gamestbl" class="table table-bordered table-striped">
-            <thead>
-                <tr>
-                    <th>Member Email</th>
-                    <th>Active Status</th>
-                    <th>Action</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var item in Model.Emails)
-                {
-                    <tr>
-                        <td>@item.MemberEmail</td>
-                        <td>@item.IsActive</td>
-                        <td><a href="/EmailSetup/ToggleStatus?id=@item.Id"><i class="nav-icon fas fa-toggle"></i> Toggle</a></td>
-                    </tr>
-                }
-            </tbody>
-            <tfoot>
-                <tr>
-                    <th>Member Email</th>
-                    <th>Active Status</th>
-                    <th>Action</th>
-                </tr>
-            </tfoot>
-        </table>
-    </div>
-    <!-- /.card-body -->
-</div>
-<!-- /.card -->
-@section scripts {
-    <script>
-        $(function () {
-            $('#gamestbl').DataTable({
-                "paging": true,
-                "lengthChange": false,
-                "searching": false,
-                "ordering": true,
-                "info": true,
-                "autoWidth": false,
-                "responsive": true,
-            });
-        });
-    </script>
+﻿@model GameDataCollection.ViewModels.EmailIndexViewModel
+@{
+    ViewData["Title"] = "Email List";
+    var activeCount = Model.Emails.Count(e => e.IsActive);
 }
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card card-success">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3 class="card-title"><i class="fas fa-envelope mr-2"></i>Email List</h3>
+                <a asp-action="Create" class="btn btn-sm btn-light">
+                    <i class="fas fa-plus mr-1"></i> Add Email
+                </a>
+            </div>
+            <div class="card-body pb-0">
+                <p class="text-muted mb-2">
+                    Active addresses get the daily report email. @activeCount of @Model.Emails.Count active.
+                </p>
+            </div>
+            <div class="card-body table-responsive p-0">
+                <table class="table table-hover text-nowrap mb-0">
+                    <thead>
+                        <tr>
+                            <th>Email</th>
+                            <th>Status</th>
+                            <th class="text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.Emails)
+                        {
+                            <tr class="@(item.IsActive ? "" : "text-muted")">
+                                <td>@item.MemberEmail</td>
+                                <td>
+                                    @if (item.IsActive)
+                                    {
+                                        <span class="badge badge-success p-1">Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge badge-secondary p-1">Inactive</span>
+                                    }
+                                </td>
+                                <td class="text-right">
+                                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-xs btn-info">
+                                        <i class="fas fa-pen"></i> Edit
+                                    </a>
+                                    <form asp-action="ToggleStatus" asp-route-id="@item.Id" method="post" class="d-inline">
+                                        @if (item.IsActive)
+                                        {
+                                            <button type="submit" class="btn btn-xs btn-secondary">
+                                                <i class="fas fa-toggle-off"></i> Make inactive
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="submit" class="btn btn-xs btn-success">
+                                                <i class="fas fa-toggle-on"></i> Make active
+                                            </button>
+                                        }
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                        @if (!Model.Emails.Any())
+                        {
+                            <tr>
+                                <td colspan="3" class="text-center text-muted py-3">
+                                    No emails yet. <a asp-action="Create">Add the first one</a>.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

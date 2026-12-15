@@ -1,0 +1,37 @@
+@model GameDataCollection.ViewModels.EmailSetupViewModel
+@{
+    var isNew = Model.Id == 0;
+    ViewData["Title"] = isNew ? "Add Email" : "Edit Email";
+}
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card card-success">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fas fa-envelope-open-text mr-2"></i>@(isNew ? "Add an email" : "Edit email")</h3>
+            </div>
+            <form asp-action="@(isNew ? "Create" : "Edit")" method="post" novalidate>
+                <input type="hidden" asp-for="Id" />
+                <div class="card-body">
+                    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+                    <div class="form-group">
+                        <label asp-for="MemberEmail"></label>
+                        <input asp-for="MemberEmail" type="email" class="form-control" placeholder="name@example.com" autocomplete="off" autofocus />
+                        <span asp-validation-for="MemberEmail" class="text-danger"></span>
+                    </div>
+                    <div class="form-group mb-0">
+                        <div class="custom-control custom-switch">
+                            <input asp-for="IsActive" type="checkbox" class="custom-control-input" />
+                            <label asp-for="IsActive" class="custom-control-label"></label>
+                        </div>
+                        <small class="form-text text-muted">Inactive addresses stay on the list but don't get the daily report.</small>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <button type="submit" class="btn btn-primary">@(isNew ? "Add email" : "Save changes")</button>
+                    <a asp-action="Index" class="btn btn-default ml-1">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

@@ -9,5 +9,6 @@ namespace GameDataCollection.Services
         Task<List<Email>> GetAll();
         void Delete(Email email);
         void ToggleStatus(Email email);
+        void Update(Email email);
     }
 }
