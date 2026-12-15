@@ -124,12 +124,12 @@ namespace GameDataCollection.Extension
 <p><a href='{WebUtility.HtmlEncode(resetUrl)}'>Reset my password</a></p>
 <p>This link expires in 24 hours. If you didn't ask to reset your password, you can ignore this email.</p>";
         }
-        public static string VerifyCodeTemplate(string name, string code, int validMinutes)
+        public static string VerifyCodeTemplate(string name, string code, string validFor)
         {
             return $@"<p>Hi {WebUtility.HtmlEncode(name)},</p>
 <p>Use this code to verify your email and finish signing up for Aliya Gaming:</p>
 <p style='font-size:28px;font-weight:bold;letter-spacing:6px;margin:16px 0;'>{WebUtility.HtmlEncode(code)}</p>
-<p>The code expires in {validMinutes} minutes. Don't share it with anyone — we will never ask you for it.</p>
+<p>The code expires in {validFor}. Don't share it with anyone — we will never ask you for it.</p>
 <p>If you didn't sign up, you can ignore this email.</p>";
         }
         public static string RegisterVerify(string name)
