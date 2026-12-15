@@ -160,10 +160,14 @@ namespace GameDataCollection.Controllers
                 TotalPages = (int)Math.Ceiling(totalUsers / (double)pageSize),
                 Search = search,
                 SpinsRemainingByUserId = spinsRemaining,
+                PointsByUserId = await _db.PointBalances
+                    .Where(b => userIds.Contains(b.UserId))
+                    .ToDictionaryAsync(b => b.UserId, b => b.Balance),
                 ResettableUserIds = users
                     .Where(u => !adminRoleIds.Contains(u.Id))
                     .Select(u => u.Id)
-                    .ToHashSet()
+                    .ToHashSet(),
+                InactiveUserIds = await AccountStatus.InactiveUserIdsAsync(_db)
             };
 
             return View(model);
@@ -218,6 +222,33 @@ namespace GameDataCollection.Controllers
             TempData["ResetUserName"] = user.FullName;
             TempData["ResetUserEmail"] = user.Email;
             TempData["ResetPassword"] = password;
+            return back;
+        }
+
+        // ── Make a user active or inactive ─────────────────────────────
+        // Inactive users can't log in or send messages until made active again.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetUserActive(string id, bool active, int page = 1, string? search = null)
+        {
+            var back = RedirectToAction(nameof(UserList), new { page, search });
+
+            var user = await _userManager.FindByIdAsync(id);
+            if (user == null)
+            {
+                _notyf.Error("User not found.");
+                return back;
+            }
+            if (await _userManager.IsInRoleAsync(user, Roles.Admin))
+            {
+                _notyf.Error("Admin accounts can't be made inactive.");
+                return back;
+            }
+
+            // Making them inactive also changes the security stamp, which logs them out
+            await AccountStatus.SetInactiveAsync(_userManager, user, inactive: !active);
+
+            _notyf.Success(active ? $"{user.FullName} is active again." : $"{user.FullName} is now inactive.");
             return back;
         }
 
@@ -298,6 +329,7 @@ namespace GameDataCollection.Controllers
             {
                 Label = vm.Label,
                 Amount = vm.Amount,
+                Points = vm.Points,
                 Weight = vm.Weight,
                 SortOrder = vm.SortOrder,
                 IsActive = vm.IsActive
@@ -318,6 +350,7 @@ namespace GameDataCollection.Controllers
                 Id = prize.Id,
                 Label = prize.Label,
                 Amount = prize.Amount,
+                Points = prize.Points,
                 Weight = prize.Weight,
                 SortOrder = prize.SortOrder,
                 IsActive = prize.IsActive
@@ -336,6 +369,7 @@ namespace GameDataCollection.Controllers
 
             prize.Label = vm.Label;
             prize.Amount = vm.Amount;
+            prize.Points = vm.Points;
             prize.Weight = vm.Weight;
             prize.SortOrder = vm.SortOrder;
             prize.IsActive = vm.IsActive;

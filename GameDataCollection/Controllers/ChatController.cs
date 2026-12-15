@@ -226,6 +226,8 @@ namespace GameDataCollection.Controllers
                 return BadRequest(new { error = "Message cannot be empty." });
 
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
+            if (await AccountStatus.IsInactiveAsync(_db, userId))
+                return StatusCode(StatusCodes.Status403Forbidden, new { error = AccountStatus.InactiveMessage });
             var admins = await _userManager.GetUsersInRoleAsync("Admin");
             var adminId = admins.FirstOrDefault()?.Id;
             if (adminId == null)
@@ -481,6 +483,8 @@ namespace GameDataCollection.Controllers
         {
             if (file == null || file.Length == 0)
                 return BadRequest("No file.");
+            if (await AccountStatus.IsInactiveAsync(_db, User.FindFirst(ClaimTypes.NameIdentifier)!.Value))
+                return StatusCode(StatusCodes.Status403Forbidden, AccountStatus.InactiveMessage);
 
             var (path, error) = await SaveChatImageAsync(file);
             return error != null ? BadRequest(error) : Json(new { path });

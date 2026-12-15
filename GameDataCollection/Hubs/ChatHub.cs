@@ -24,6 +24,8 @@ namespace GameDataCollection.Hubs
         public async Task SendMessage(string receiverId, string message)
         {
             var senderId = Context.User!.FindFirst(ClaimTypes.NameIdentifier)!.Value;
+            if (await AccountStatus.IsInactiveAsync(_db, senderId))
+                throw new HubException(AccountStatus.InactiveMessage);
 
             var chatMessage = new ChatMessage
             {
@@ -57,6 +59,8 @@ namespace GameDataCollection.Hubs
         public async Task SendImageMessage(string receiverId, string imagePath)
         {
             var senderId = Context.User!.FindFirst(ClaimTypes.NameIdentifier)!.Value;
+            if (await AccountStatus.IsInactiveAsync(_db, senderId))
+                throw new HubException(AccountStatus.InactiveMessage);
 
             var chatMessage = new ChatMessage
             {

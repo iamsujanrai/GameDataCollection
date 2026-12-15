@@ -1,4 +1,7 @@
 @model GameDataCollection.ViewModels.UserListViewModel
+@{
+    var showPoints = AppConfig.MiniGamesEnabled();
+}
 
 <div class="row">
     <div class="col-md-12">
@@ -55,6 +58,11 @@
                             <th>Email</th>
                             <th>Phone</th>
                             <th>Spins Left</th>
+                            @if (showPoints)
+                            {
+                                <th>Points</th>
+                            }
+                            <th>Status</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -62,6 +70,7 @@
                         @foreach (var user in Model.Users)
                         {
                             int spinsLeft = Model.SpinsRemainingByUserId.TryGetValue(user.Id, out var s) ? s : 0;
+                            int points = Model.PointsByUserId.TryGetValue(user.Id, out var pts) ? pts : 0;
                             <tr>
                                 <td>@user.FullName</td>
                                 <td>@user.Email</td>
@@ -71,11 +80,32 @@
                                         @spinsLeft
                                     </span>
                                 </td>
+                                @if (showPoints)
+                                {
+                                    <td>@points.ToString("N0")</td>
+                                }
+                                @{ var inactive = Model.InactiveUserIds.Contains(user.Id); }
+                                <td>
+                                    @if (inactive)
+                                    {
+                                        <span class="badge badge-secondary p-1">Inactive</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge badge-success p-1">Active</span>
+                                    }
+                                </td>
                                 <td>
                                     <a asp-action="GrantSpins" asp-route-userId="@user.Id"
                                        class="btn btn-xs btn-info">
                                         <i class="fas fa-gift"></i> Grant Spins
                                     </a>
+                                    @if (showPoints)
+                                    {
+                                        <a href="/AdminPoints/GrantPoints?userId=@user.Id" class="btn btn-xs btn-warning">
+                                            <i class="fas fa-coins"></i> Points
+                                        </a>
+                                    }
                                     @if (Model.ResettableUserIds.Contains(user.Id))
                                     {
                                         <form asp-action="ResetUserPassword" method="post" class="d-inline"
@@ -87,6 +117,25 @@
                                                 <i class="fas fa-key"></i> Reset Password
                                             </button>
                                         </form>
+                                        <form asp-action="SetUserActive" method="post" class="d-inline"
+                                              onsubmit="return confirm('@(inactive ? "Make this user active again? They will be able to log in and send messages." : "Make this user inactive? They will be logged out and cannot log in or send messages until you make them active again.")');">
+                                            <input type="hidden" name="id" value="@user.Id" />
+                                            <input type="hidden" name="active" value="@(inactive ? "true" : "false")" />
+                                            <input type="hidden" name="page" value="@Model.CurrentPage" />
+                                            <input type="hidden" name="search" value="@Model.Search" />
+                                            @if (inactive)
+                                            {
+                                                <button type="submit" class="btn btn-xs btn-success">
+                                                    <i class="fas fa-user-check"></i> Activate
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <button type="submit" class="btn btn-xs btn-secondary">
+                                                    <i class="fas fa-user-slash"></i> Deactivate
+                                                </button>
+                                            }
+                                        </form>
                                     }
                                 </td>
                             </tr>
@@ -94,7 +143,7 @@
                         @if (!Model.Users.Any())
                         {
                             <tr>
-                                <td colspan="5" class="text-center text-muted py-3">No users found.</td>
+                                <td colspan="@(showPoints ? 7 : 6)" class="text-center text-muted py-3">No users found.</td>
                             </tr>
                         }
                     </tbody>

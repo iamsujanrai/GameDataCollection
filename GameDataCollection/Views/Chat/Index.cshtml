@@ -490,9 +490,13 @@
         try {
             const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
             const r = await fetch("/Chat/SendToAdmin", { method: "POST", headers: { "RequestVerificationToken": token }, body: form });
-            if (!r.ok) throw new Error();
+            if (!r.ok) {
+                let reason = "";
+                try { reason = (await r.json()).error || ""; } catch { }
+                throw new Error(reason);
+            }
             row.classList.remove("pending");
-        } catch {
+        } catch (err) {
             row.classList.remove("pending");
             row.dataset.read = "0";
             updateSeen();
@@ -505,7 +509,7 @@
             if (text && text !== "👍") input.value = text;
             if (photo) { pendingPhoto = photo; pendingEl.querySelector("img").src = photo; pendingEl.style.display = ""; }
             autoGrow();
-            showError("Could not send. Check your connection and try again.");
+            showError(err && err.message ? err.message : "Could not send. Check your connection and try again.");
         } finally {
             sending = false;
             updateSendButton();

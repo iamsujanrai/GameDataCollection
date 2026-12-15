@@ -1,0 +1,118 @@
+@model GameDataCollection.ViewModels.VerifyEmailViewModel
+@{
+    Layout = null;
+    // Show "r****@gmail.com" so the page confirms which inbox to check
+    string Mask(string email)
+    {
+        var at = email.IndexOf('@');
+        if (at <= 1) return email;
+        return email[0] + new string('•', Math.Min(at - 1, 6)) + email[at..];
+    }
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/dist/img/AdminLTELogo.png" />
+    <title>Verify your email - Aliya Gaming</title>
+    <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
+    <link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
+    <style>
+        .control input.otp { text-align: center; font-size: 26px; font-weight: 700; letter-spacing: 10px; padding-left: 14px; }
+        .resend { background: none; border: 0; padding: 0; color: var(--blue); font-weight: 600; font-size: inherit; cursor: pointer; }
+        .resend:disabled { color: #8a8d91; cursor: default; }
+    </style>
+</head>
+<body>
+    <div class="brand">
+        <a class="logo" href="/Account/Login" aria-label="Aliya Gaming">AG</a>
+        <h1>Verify your email</h1>
+        <p>We sent a 6-digit code to <b>@Mask(Model.Email)</b>. Enter it below to finish signing up.</p>
+    </div>
+
+    <div class="card">
+        <form asp-action="VerifyEmail" method="post" id="verify-form" novalidate>
+            <input type="hidden" asp-for="Email" />
+            <div class="field@(ViewData.ModelState[nameof(Model.Code)]?.Errors.Count > 0 ? " invalid" : "")">
+                <div class="control">
+                    <input asp-for="Code" class="otp" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="7"
+                           autocomplete="one-time-code" placeholder="••••••" aria-label="6-digit code" value="" required />
+                </div>
+                <span asp-validation-for="Code" class="err"></span>
+            </div>
+            <button type="submit" class="submit" id="submit-btn">
+                <span class="spinner" aria-hidden="true"></span>
+                <span id="submit-text">Verify</span>
+            </button>
+        </form>
+
+        <div class="hint">
+            Didn't get it? Check your spam folder, or
+            <form asp-action="ResendCode" method="post" style="display:inline">
+                <input type="hidden" name="email" value="@Model.Email" />
+                <button type="submit" class="resend" id="resend-btn" data-wait="@Model.ResendInSeconds">send a new code</button>
+            </form>
+        </div>
+        <div class="divider"></div>
+        <a class="link" href="/Account/Login">Back to log in</a>
+    </div>
+
+    <div class="foot">&copy; @DateTime.UtcNow.Year Aliya Gaming</div>
+
+    <script>
+        (function () {
+            var form = document.getElementById("verify-form");
+            var code = document.getElementById("Code");
+            var btn = document.getElementById("submit-btn");
+            code.focus();
+
+            code.addEventListener("input", function () {
+                code.value = code.value.replace(/\D/g, "").slice(0, 6);
+                code.closest(".field").classList.remove("invalid");
+                var e = code.closest(".field").querySelector(".err"); if (e) e.textContent = "";
+                if (code.value.length === 6) form.requestSubmit ? form.requestSubmit() : form.submit();
+            });
+
+            form.addEventListener("submit", function (e) {
+                if (!/^\d{6}$/.test(code.value)) {
+                    e.preventDefault();
+                    var f = code.closest(".field");
+                    f.classList.add("invalid");
+                    f.querySelector(".err").textContent = "Enter the 6-digit code.";
+                    code.focus();
+                    return;
+                }
+                if (btn.disabled) { e.preventDefault(); return; }
+                btn.disabled = true;
+                btn.classList.add("busy");
+                document.getElementById("submit-text").textContent = "Checking…";
+            });
+            window.addEventListener("pageshow", function () {
+                btn.disabled = false;
+                btn.classList.remove("busy");
+                document.getElementById("submit-text").textContent = "Verify";
+            });
+
+            // "Send a new code" waits out the one-minute cooldown
+            var resend = document.getElementById("resend-btn");
+            var wait = parseInt(resend.getAttribute("data-wait"), 10) || 0;
+            function tick() {
+                if (wait > 0) {
+                    resend.disabled = true;
+                    resend.textContent = "send a new code in " + wait + "s";
+                    wait--;
+                    setTimeout(tick, 1000);
+                } else {
+                    resend.disabled = false;
+                    resend.textContent = "send a new code";
+                }
+            }
+            tick();
+        })();
+    </script>
+    @await Component.InvokeAsync("Notyf")
+</body>
+</html>

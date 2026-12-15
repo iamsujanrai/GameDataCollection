@@ -24,10 +24,12 @@ namespace GameDataCollection.Controllers
         private readonly IHttpClientFactory _clientFactory;
         private readonly UserManager<User> _userManager;
         private readonly SignInManager<User> _signInManager;
+        private readonly IEmailVerificationService _emailVerification;
 
-        public GameRecordController(UserDbContext context, IGameRecordService gameRecordService, INotyfService notyf,IEmailSetupService emailSetupService, IHttpClientFactory clientFactory, UserManager<User> userManager, SignInManager<User> signInManager)
+        public GameRecordController(UserDbContext context, IGameRecordService gameRecordService, INotyfService notyf,IEmailSetupService emailSetupService, IHttpClientFactory clientFactory, UserManager<User> userManager, SignInManager<User> signInManager, IEmailVerificationService emailVerification)
         {
             _signInManager = signInManager;
+            _emailVerification = emailVerification;
             _context = context;
             _gameRecordService = gameRecordService;
             _notyf = notyf;
@@ -57,7 +59,8 @@ namespace GameDataCollection.Controllers
         }
 
         // Sign-up: full name, email and a password the user chooses. Creates the login
-        // account, signs the user in and opens the chat.
+        // account (unverified) and emails a 6-digit code; entering it on /Account/VerifyEmail
+        // verifies the email, signs the user in and opens the chat.
         [HttpPost]
         [AllowAnonymous]
         [ValidateAntiForgeryToken]
@@ -84,21 +87,7 @@ namespace GameDataCollection.Controllers
 
             try
             {
-                // CAPTCHA Verification
-                var recaptchaResponse = Request.Form["g-recaptcha-response"];
-                var secretKey = "6LeK_i0rAAAAAK69ipD4G4a2mE1dMsdnrMEzd3ne"; // Replace this with your actual key
-
-                var client = _clientFactory.CreateClient();
-                var response = await client.PostAsync($"https://www.google.com/recaptcha/api/siteverify?secret={secretKey}&response={Uri.EscapeDataString(recaptchaResponse.ToString())}", null);
-                var jsonString = await response.Content.ReadAsStringAsync();
-                var captchaResult = JsonSerializer.Deserialize<GoogleCaptchaResponse>(jsonString);
-
-                if (captchaResult == null || !captchaResult.success)
-                {
-                    ModelState.AddModelError(string.Empty, "Please tick \"I'm not a robot\" and try again.");
-                    return View(vm);
-                }
-
+                // No CAPTCHA: the emailed code (OTP) is what proves a real person owns the email
                 var normalized = _userManager.NormalizeEmail(vm.Email);
                 var exists = await _userManager.Users
                     .AnyAsync(u => u.NormalizedEmail == normalized || u.NormalizedUserName == normalized);
@@ -114,7 +103,7 @@ namespace GameDataCollection.Controllers
                     UserName = vm.Email,
                     Email = vm.Email,
                     FullName = vm.FullName,
-                    EmailConfirmed = true
+                    EmailConfirmed = false   // set once they enter the emailed code
                 };
                 var result = await _userManager.CreateAsync(user, vm.Password);
                 if (!result.Succeeded)
@@ -132,15 +121,10 @@ namespace GameDataCollection.Controllers
                 if (referrer != null)
                     await Referrals.SetReferredByAsync(_userManager, user, referrer);
                 await Referrals.GetOrCreateCodeAsync(_userManager, _context, user);
-                await _signInManager.SignInAsync(user, isPersistent: true);
 
-                // Welcome email in the background so the page doesn't wait on the mail server
-                var welcome = $"<p>{System.Net.WebUtility.HtmlEncode(EmailSender.RegisterTemplate(vm.FullName))}</p>";
-                var to = vm.Email;
-                _ = Task.Run(() => EmailSender.EmailSend(to, "Welcome to Aliya Gaming", welcome));
-
-                _notyf.Success($"Welcome, {vm.FullName}!");
-                return Redirect("/Chat/Index");
+                // Email the one-time code; the welcome email goes out after they verify
+                await _emailVerification.SendCodeAsync(user);
+                return RedirectToAction("VerifyEmail", "Login", new { email = user.Email });
             }
             catch (Exception)
             {

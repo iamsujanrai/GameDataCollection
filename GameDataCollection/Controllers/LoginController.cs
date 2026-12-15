@@ -19,13 +19,15 @@ namespace GameDataCollection.Controllers
         private readonly UserManager<User> _userManager;
         private readonly IGameRecordService _gameRecordService;
         private readonly INotyfService _notyf;
+        private readonly IEmailVerificationService _emailVerification;
 
-        public LoginController(SignInManager<User> signInManager, UserManager<User> userManager, IGameRecordService gameRecordService, INotyfService notyf)
+        public LoginController(SignInManager<User> signInManager, UserManager<User> userManager, IGameRecordService gameRecordService, INotyfService notyf, IEmailVerificationService emailVerification)
         {
             _signInManager = signInManager;
             _userManager = userManager;
             _gameRecordService = gameRecordService;
             _notyf = notyf;
+            _emailVerification = emailVerification;
         }
         [Authorize(Roles = "Admin")]
         public IActionResult Index()
@@ -92,6 +94,26 @@ namespace GameDataCollection.Controllers
 
             if (result.IsNotAllowed)
             {
+                // Signed up but never entered the emailed code: check the password, then send a code
+                if (!user.EmailConfirmed && !string.IsNullOrEmpty(user.Email))
+                {
+                    if (await _userManager.IsLockedOutAsync(user))
+                    {
+                        _notyf.Error("Account locked out.");
+                        return View(vm);
+                    }
+                    if (!await _userManager.CheckPasswordAsync(user, vm.Password))
+                    {
+                        await _userManager.AccessFailedAsync(user);
+                        _notyf.Error("Invalid username or password.");
+                        return View(vm);
+                    }
+                    await _userManager.ResetAccessFailedCountAsync(user);
+                    await _emailVerification.SendCodeAsync(user);   // skipped if one was sent under a minute ago
+                    _notyf.Information("Please verify your email first. We've sent you a code.");
+                    return RedirectToAction(nameof(VerifyEmail), new { email = user.Email });
+                }
+
                 _notyf.Error("Login not allowed (email not confirmed or disabled).");
                 return View(vm);
             }
@@ -105,6 +127,13 @@ namespace GameDataCollection.Controllers
             if (!result.Succeeded)
             {
                 _notyf.Error("Invalid username or password.");
+                return View(vm);
+            }
+
+            if (await AccountStatus.IsInactiveAsync(_userManager, user))
+            {
+                await _signInManager.SignOutAsync();   // PasswordSignInAsync already set the cookie
+                _notyf.Error(AccountStatus.InactiveMessage);
                 return View(vm);
             }
 
@@ -206,8 +235,108 @@ namespace GameDataCollection.Controllers
             await _userManager.SetLockoutEndDateAsync(user!, null);
             await _userManager.ResetAccessFailedCountAsync(user!);
 
+            // The reset link arrived by email, which proves they own it
+            if (!user!.EmailConfirmed)
+            {
+                user.EmailConfirmed = true;
+                await _userManager.UpdateAsync(user);
+            }
+
             _notyf.Success("Your password has been reset. Please log in.");
             return RedirectToAction(nameof(Login));
+        }
+
+        // ---- Email verification (OTP) after sign-up ----
+
+        private async Task<User?> FindUnverifiedAsync(string? email)
+        {
+            if (string.IsNullOrWhiteSpace(email)) return null;
+            var normalized = _userManager.NormalizeEmail(email.Trim());
+            var user = await _userManager.Users.FirstOrDefaultAsync(u => u.NormalizedEmail == normalized);
+            return user is { EmailConfirmed: false } ? user : null;
+        }
+
+        [AllowAnonymous]
+        [HttpGet]
+        [Route("VerifyEmail")]
+        public async Task<IActionResult> VerifyEmail(string? email)
+        {
+            var user = await FindUnverifiedAsync(email);
+            if (user == null)
+                return RedirectToAction(nameof(Login));   // unknown, or already verified
+
+            return View(new VerifyEmailViewModel
+            {
+                Email = user.Email!,
+                ResendInSeconds = await _emailVerification.SecondsUntilResendAsync(user)
+            });
+        }
+
+        [AllowAnonymous]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Route("VerifyEmail")]
+        public async Task<IActionResult> VerifyEmail(VerifyEmailViewModel vm)
+        {
+            var user = await FindUnverifiedAsync(vm.Email);
+            if (user == null)
+            {
+                _notyf.Information("Your email is already verified. Please log in.");
+                return RedirectToAction(nameof(Login));
+            }
+
+            vm.ResendInSeconds = await _emailVerification.SecondsUntilResendAsync(user);
+            if (!ModelState.IsValid)
+                return View(vm);
+
+            var result = await _emailVerification.VerifyAsync(user, vm.Code);
+            switch (result.Status)
+            {
+                case OtpCheck.LockedOut:
+                    ModelState.AddModelError(nameof(vm.Code),
+                        $"Too many wrong codes. Try again in {result.LockedMinutes} minute{(result.LockedMinutes == 1 ? "" : "s")}.");
+                    return View(vm);
+                case OtpCheck.Invalid:
+                    ModelState.AddModelError(nameof(vm.Code), result.AttemptsLeft > 0
+                        ? $"That code isn't right or has expired. {result.AttemptsLeft} attempt{(result.AttemptsLeft == 1 ? "" : "s")} left."
+                        : "That code isn't right or has expired.");
+                    return View(vm);
+                case OtpCheck.AlreadyVerified:
+                    return RedirectToAction(nameof(Login));
+            }
+
+            if (await AccountStatus.IsInactiveAsync(_userManager, user))
+            {
+                _notyf.Error(AccountStatus.InactiveMessage);
+                return RedirectToAction(nameof(Login));
+            }
+
+            // Verified: log them in and send the welcome email
+            await _signInManager.SignInAsync(user, isPersistent: true);
+            var welcome = $"<p>{System.Net.WebUtility.HtmlEncode(EmailSender.RegisterTemplate(user.FullName))}</p>";
+            var to = user.Email!;
+            _ = Task.Run(() => EmailSender.EmailSend(to, "Welcome to Aliya Gaming", welcome));
+
+            _notyf.Success($"Welcome, {user.FullName}!");
+            return Redirect("/Chat/Index");
+        }
+
+        [AllowAnonymous]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Route("ResendCode")]
+        public async Task<IActionResult> ResendCode(string? email)
+        {
+            var user = await FindUnverifiedAsync(email);
+            if (user == null)
+                return RedirectToAction(nameof(Login));
+
+            var wait = await _emailVerification.SendCodeAsync(user);
+            if (wait > 0)
+                _notyf.Warning($"Please wait {wait} seconds before asking for another code.");
+            else
+                _notyf.Success("We've sent you a new code.");
+            return RedirectToAction(nameof(VerifyEmail), new { email = user.Email });
         }
 
         [AllowAnonymous]
