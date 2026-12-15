@@ -340,19 +340,18 @@
         const sorted = [...convs.values()].filter(matches).sort((a, b) => b.lastAt - a.lastAt);
         sorted.forEach(c => list.appendChild(convButton(c, false)));
 
-        if (q) {
-            const others = [...users.values()].filter(u => !convs.has(u.userId) && matches(u)).slice(0, 30);
-            if (others.length) {
-                const label = document.createElement("div");
-                label.className = "section-label";
-                label.textContent = "Start a new chat";
-                list.appendChild(label);
-                others.forEach(u => list.appendChild(convButton({ userId: u.userId, name: u.name, email: u.email, unread: 0 }, true)));
-            }
-            if (!sorted.length && !others.length) list.innerHTML = '<div class="empty-list">No one matches that search.</div>';
-        } else if (!sorted.length) {
-            list.innerHTML = '<div class="empty-list">No chats yet. Search for a user to start one.</div>';
+        // Every other user (no messages yet) is listed under the chats, A–Z, so any of them can be messaged
+        const others = [...users.values()].filter(u => !convs.has(u.userId) && matches(u));
+        if (others.length) {
+            const label = document.createElement("div");
+            label.className = "section-label";
+            label.textContent = sorted.length ? "Other users (" + others.length + ")" : "All users (" + others.length + ")";
+            list.appendChild(label);
+            others.forEach(u => list.appendChild(convButton({ userId: u.userId, name: u.name, email: u.email, unread: 0 }, true)));
         }
+        if (!sorted.length && !others.length)
+            list.innerHTML = q ? '<div class="empty-list">No one matches that search.</div>'
+                               : '<div class="empty-list">No users yet.</div>';
     }
     search.addEventListener("input", renderList);
 
