@@ -502,11 +502,13 @@ namespace GameDataCollection.Controllers
         {
             return View();
         }
+        [BlockWhenAdminPasswordLocked]   // demo site: admin password stays fixed
         public IActionResult ChangePassword()
         {
             return View();
         }
 
+        [BlockWhenAdminPasswordLocked]
         [HttpPost]
         public async Task<IActionResult> ChangePassword(ChangePasswordViewModel vm)
         {

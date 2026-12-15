@@ -176,7 +176,7 @@ namespace GameDataCollection.Controllers
             var user = await _userManager.Users
                 .FirstOrDefaultAsync(u => u.NormalizedEmail == normalized || u.NormalizedUserName == normalized);
 
-            if (user != null && !string.IsNullOrEmpty(user.Email))
+            if (user != null && !string.IsNullOrEmpty(user.Email) && !await IsLockedAdminAsync(user))
             {
                 var token = await _userManager.GeneratePasswordResetTokenAsync(user);
                 var resetUrl = Url.Action("ResetPassword", "Login", new { userId = user.Id, token }, Request.Scheme);
@@ -191,6 +191,11 @@ namespace GameDataCollection.Controllers
             ViewBag.Sent = true;
             return View();
         }
+
+        // Demo site only: the shared admin account's password can't be reset by email
+        private async Task<bool> IsLockedAdminAsync(User user) =>
+            HttpContext.RequestServices.GetRequiredService<IConfiguration>().AdminPasswordLocked()
+            && await _userManager.IsInRoleAsync(user, Roles.Admin);
 
         [AllowAnonymous]
         [HttpGet]
@@ -215,6 +220,12 @@ namespace GameDataCollection.Controllers
                 return View(vm);
 
             var user = await _userManager.FindByIdAsync(vm.UserId);
+            // Demo site: the shared admin password can't be reset (Demo:LockAdminPassword)
+            if (user != null && await IsLockedAdminAsync(user))
+            {
+                _notyf.Error(FeatureFlags.AdminPasswordLockedMessage);
+                return RedirectToAction(nameof(Login));
+            }
             var result = user == null
                 ? IdentityResult.Failed(new IdentityError { Code = "InvalidToken" })
                 : await _userManager.ResetPasswordAsync(user, vm.Token, vm.NewPassword);
@@ -345,11 +356,13 @@ namespace GameDataCollection.Controllers
         {
             return View();
         }
+        [BlockWhenAdminPasswordLocked]   // demo site: admin password stays fixed
         public IActionResult ChangePassword()
         {
             return View();
         }
 
+        [BlockWhenAdminPasswordLocked]
         [HttpPost]
         public async Task<IActionResult> ChangePassword(ChangePasswordViewModel vm)
         {
