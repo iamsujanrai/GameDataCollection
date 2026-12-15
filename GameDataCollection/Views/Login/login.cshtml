@@ -1,6 +1,12 @@
 ﻿@model GameDataCollection.ViewModels.LoginViewModel
 @{
     Layout = null;
+    // Test accounts shown under the form, ONLY when the site's appsettings.json has a "DemoLogins"
+    // list (the demo site). Never set it on the live site: anyone could log in as admin.
+    var demoLogins = AppConfig.GetSection("DemoLogins").GetChildren()
+        .Select(s => (Label: s["Label"] ?? "", Username: s["Username"] ?? "", Password: s["Password"] ?? ""))
+        .Where(d => d.Username != "" && d.Password != "")
+        .ToList();
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -91,6 +97,16 @@
         .perks span { display: inline-flex; align-items: center; gap: 6px; }
         .perks i { color: var(--blue); }
         .foot { margin-top: 18px; font-size: 12px; color: #8a8d91; }
+
+        .demo { width: 100%; max-width: 380px; margin-top: 14px; background: #fff8e6; border: 1px solid #ffe08a; border-radius: 14px; padding: 12px 14px; }
+        .demo h2 { font-size: 13px; font-weight: 700; color: #8a6100; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 8px; }
+        .demo-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+        .demo-row + .demo-row { border-top: 1px solid #ffe9b0; }
+        .demo-row .who { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; }
+        .demo-row .who b { display: block; }
+        .demo-row .who span { color: var(--muted); overflow-wrap: anywhere; }
+        .demo-row button { flex: none; height: 34px; padding: 0 14px; border-radius: 10px; background: var(--blue); color: #fff; font-size: 14px; font-weight: 700; }
+        .demo-row button:hover { background: var(--blue-dark); }
     </style>
 </head>
 <body>
@@ -122,6 +138,23 @@
         <div class="divider"></div>
         <a class="create" href="/GameRecord/Create">Create new account</a>
     </div>
+
+    @if (demoLogins.Count > 0)
+    {
+        <div class="demo">
+            <h2><i class="fas fa-flask"></i> Demo accounts</h2>
+            @foreach (var d in demoLogins)
+            {
+                <div class="demo-row">
+                    <div class="who">
+                        <b>@d.Label</b>
+                        <span>@d.Username &middot; @d.Password</span>
+                    </div>
+                    <button type="button" class="demo-use" data-user="@d.Username" data-pass="@d.Password">Use</button>
+                </div>
+            }
+        </div>
+    }
 
     <div class="perks" aria-hidden="true">
         <span><i class="fas fa-comment-dots"></i>Chat</span>
@@ -162,6 +195,16 @@
                 btn.disabled = true;
                 btn.classList.add("busy");
                 document.getElementById("submit-text").textContent = "Logging in…";
+            });
+
+            // Demo accounts: "Use" fills in the form
+            document.querySelectorAll(".demo-use").forEach(function (b) {
+                b.addEventListener("click", function () {
+                    user.value = b.getAttribute("data-user");
+                    pw.value = b.getAttribute("data-pass");
+                    hint.style.display = "none";
+                    btn.focus();
+                });
             });
 
             // Coming back with the browser's back button shouldn't leave the button stuck
