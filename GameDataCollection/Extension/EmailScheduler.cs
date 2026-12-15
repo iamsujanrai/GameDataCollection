@@ -81,7 +81,6 @@ namespace GameDataCollection.Extension
                     <th style='background-color: #007bff; color: white; text-align: center; padding: 10px;'>Game</th>
                     <th style='background-color: #007bff; color: white; text-align: center; padding: 10px;'>Game Id</th>
                     <th style='background-color: #007bff; color: white; text-align: center; padding: 10px;'>Entry Date</th>
-                    <th style='background-color: #007bff; color: white; text-align: center; padding: 10px;'>Expiry Date</th>
                 </tr>
             </thead>
             <tbody>");
@@ -99,7 +98,6 @@ namespace GameDataCollection.Extension
                 <td style='padding: 10px; border: 1px solid #dee2e6; text-align: center;'>{item.Game.Name}</td>
                 <td style='padding: 10px; border: 1px solid #dee2e6; text-align: center;'>{item.GameUserId}</td>
                 <td style='padding: 10px; border: 1px solid #dee2e6; text-align: center;'>{item.CreatedDateTime:yyyy-MM-dd}</td>
-                <td style='padding: 10px; border: 1px solid #dee2e6; text-align: center;'>{item.ExpiryDateTime:yyyy-MM-dd}</td>
             </tr>");
             }
 
@@ -116,7 +114,6 @@ namespace GameDataCollection.Extension
                     <th style='background-color: #f1f1f1; color: #333; padding: 10px; text-align: center;'>Game</th>
                     <th style='background-color: #f1f1f1; color: #333; padding: 10px; text-align: center;'>Game Id</th>
                     <th style='background-color: #f1f1f1; color: #333; padding: 10px; text-align: center;'>Entry Date</th>
-                    <th style='background-color: #f1f1f1; color: #333; padding: 10px; text-align: center;'>Expiry Date</th>
                 </tr>
             </tfoot>
         </table>

@@ -54,14 +54,12 @@
                         <th>Game</th>
                         <th>Game ID</th>
                         <th>Entry Date</th>
-                        <th>Expiry Date</th>
                         <th class="text-right ag-actions">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (GameRecord item in records)
                     {
-                        var soon = item.ExpiryDateTime.Date <= today.AddDays(7);
                         <tr>
                             <td class="font-weight-bold">@item.FullName</td>
                             <td>@item.PhoneNumber</td>
@@ -72,16 +70,6 @@
                             <td>@item.Game?.Name</td>
                             <td>@item.GameUserId</td>
                             <td data-order="@item.CreatedDateTime.ToString("s")">@item.CreatedDateTime.ToString("MMM d, yyyy")</td>
-                            <td data-order="@item.ExpiryDateTime.ToString("s")">
-                                @if (soon)
-                                {
-                                    <span class="badge badge-warning">@item.ExpiryDateTime.ToString("MMM d, yyyy")</span>
-                                }
-                                else
-                                {
-                                    @item.ExpiryDateTime.ToString("MMM d, yyyy")
-                                }
-                            </td>
                             <td class="text-right text-nowrap ag-actions">
                                 <a href="@Url.Action("Edit", "GameRecord", new { id = item.Id })" class="btn btn-sm btn-outline-primary" title="Edit">
                                     <i class="fas fa-pen"></i>

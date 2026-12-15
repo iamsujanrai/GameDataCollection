@@ -21,7 +21,6 @@
                         <th>Game</th>
                         <th>Game ID</th>
                         <th>Entry Date</th>
-                        <th>Expiry Date</th>
                         <th>Status</th>
                         <th class="text-right ag-actions">Actions</th>
                     </tr>
@@ -41,7 +40,6 @@
                             <td>@item.Game?.Name</td>
                             <td>@item.GameUserId</td>
                             <td data-order="@item.CreatedDateTime.ToString("s")">@item.CreatedDateTime.ToString("MMM d, yyyy")</td>
-                            <td data-order="@item.ExpiryDateTime.ToString("s")">@item.ExpiryDateTime.ToString("MMM d, yyyy")</td>
                             <td>
                                 @if (expired)
                                 {
