@@ -1,0 +1,189 @@
+@model GameDataCollection.ViewModels.GamesViewModel
+@{
+    ViewData["Title"] = "Hi-Lo";
+    ViewData["Back"] = "/Games/Index";
+    Layout = "_GamesLayout";
+    var s = Model.Settings;
+    var web = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+}
+@section Styles {
+    <style>
+        .table { margin-top: 16px; padding: 18px 14px; border-radius: 22px; text-align: center;
+                 background: radial-gradient(120% 90% at 50% 0%, #1d7a4f 0%, #0d4a30 70%); border: 1px solid rgba(255,255,255,.14);
+                 box-shadow: inset 0 0 40px rgba(0,0,0,.35); }
+        .pot { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: rgba(255,255,255,.8); }
+        .pot b { font-size: 22px; color: var(--g-gold); font-variant-numeric: tabular-nums; }
+        .pcard {
+            width: 128px; height: 180px; margin: 18px auto 10px; border-radius: 14px; background: #fff; color: #1b1b1b;
+            position: relative; box-shadow: 0 14px 28px rgba(0,0,0,.4); display: grid; place-items: center;
+        }
+        .pcard.red { color: #d62839; }
+        .pcard .big { font-size: 60px; font-weight: 900; line-height: 1; }
+        .pcard .suit { font-size: 34px; line-height: 1; margin-top: -8px; }
+        .pcard .corner { position: absolute; top: 8px; left: 10px; font-size: 16px; font-weight: 900; line-height: 1; text-align: center; }
+        .pcard .corner.br { top: auto; left: auto; bottom: 8px; right: 10px; transform: rotate(180deg); }
+        .pcard.back { background: repeating-linear-gradient(45deg, #a46bff 0 8px, #7c45e0 8px 16px); border: 6px solid #fff; }
+        .pcard.deal { animation: deal .45s cubic-bezier(.2,1.3,.4,1); }
+        @@keyframes deal { from { transform: translateX(60px) rotate(12deg); opacity: 0; } }
+        .pcard.shake { animation: shake .5s; }
+        @@keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+        .hist { display: flex; gap: 5px; justify-content: center; flex-wrap: wrap; min-height: 34px; }
+        .hist span { width: 24px; height: 34px; border-radius: 5px; background: #fff; color: #1b1b1b; font-size: 11px; font-weight: 900;
+                     display: grid; place-items: center; line-height: 1.05; opacity: .85; }
+        .hist span.red { color: #d62839; }
+        .guess { display: flex; gap: 10px; }
+        .guess .g-btn { flex-direction: column; gap: 2px; padding: 12px 10px; }
+        .guess .g-btn small { font-size: 12px; font-weight: 700; opacity: .8; }
+        .ladder { text-align: center; font-size: 13px; color: var(--g-muted); margin-top: 10px; }
+    </style>
+}
+
+<div class="table">
+    <div class="pot">
+        <span id="stepTxt">Place a bet to deal</span>
+        <span>Pot <b id="pot">0</b></span>
+    </div>
+    <div class="pcard back" id="card"></div>
+    <div class="hist" id="hist"></div>
+</div>
+
+<div class="g-result info" id="result">Guess if the next card is higher or lower. Same card = no change.</div>
+
+<!-- Before a game -->
+<div id="betView">
+    <div class="g-card">
+        <div class="g-bet">
+            <button class="step" id="minus" aria-label="Lower bet">−</button>
+            <input id="bet" type="number" inputmode="numeric" min="@s.HiLoMinBet" max="@s.HiLoMaxBet" value="@Math.Max(s.HiLoMinBet, Math.Min(10, s.HiLoMaxBet))" aria-label="Bet" />
+            <button class="step" id="plus" aria-label="Raise bet">+</button>
+        </div>
+        <div class="g-chips">
+            <button data-chip="min">Min</button>
+            <button data-chip="half">½</button>
+            <button data-chip="double">2×</button>
+            <button data-chip="max">Max</button>
+        </div>
+    </div>
+    <div class="g-gap"></div>
+    <button class="g-btn" id="deal"><i class="fas fa-play"></i> Deal</button>
+</div>
+
+<!-- During a game -->
+<div id="playView" hidden>
+    <div class="guess">
+        <button class="g-btn" id="higher"><span><i class="fas fa-arrow-up"></i> Higher</span><small id="hiF"></small></button>
+        <button class="g-btn" id="lower"><span><i class="fas fa-arrow-down"></i> Lower</span><small id="loF"></small></button>
+    </div>
+    <div class="g-gap"></div>
+    <button class="g-btn green" id="cashout"><i class="fas fa-hand-holding-usd"></i> Cash out <span id="cashAmt"></span></button>
+    <div class="ladder">Reach @s.HiLoMaxSteps right guesses and the pot is paid automatically.</div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    "use strict";
+    var MIN = @s.HiLoMinBet, MAX = @s.HiLoMaxBet;
+    var ENABLED = @(s.HiLoEnabled ? "true" : "false");
+    var round = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ActiveRound, web));
+
+    var RANKS = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+    var SUITS = ["♠", "♥", "♦", "♣"];
+    var $ = function (id) { return document.getElementById(id); };
+    var cardEl = $("card"), histEl = $("hist"), potEl = $("pot"), stepEl = $("stepTxt"), resultEl = $("result");
+    var betEl = $("bet"), dealBtn = $("deal"), hiBtn = $("higher"), loBtn = $("lower"), cashBtn = $("cashout");
+    var busy = false;
+
+    function isRed(suit) { return suit === 1 || suit === 2; }
+    function drawCard(c, animate) {
+        var r = RANKS[c[0]], s = SUITS[c[1]];
+        cardEl.className = "pcard" + (isRed(c[1]) ? " red" : "");
+        cardEl.innerHTML = '<span class="corner">' + r + "<br>" + s + '</span><div><div class="big">' + r + '</div><div class="suit">' + s +
+            '</div></div><span class="corner br">' + r + "<br>" + s + "</span>";
+        if (animate) { void cardEl.offsetWidth; cardEl.classList.add("deal"); }
+    }
+    function drawHistory(h) {
+        histEl.innerHTML = "";
+        h.slice(0, -1).slice(-12).forEach(function (c) {
+            var sp = document.createElement("span");
+            if (isRed(c[1])) sp.className = "red";
+            sp.innerHTML = RANKS[c[0]] + "<br>" + SUITS[c[1]];
+            histEl.appendChild(sp);
+        });
+    }
+    function msg(kind, text) {
+        resultEl.className = "g-result"; void resultEl.offsetWidth;
+        resultEl.className = "g-result " + kind; resultEl.textContent = text;
+    }
+    function bet() { return Math.floor(Number(betEl.value) || 0); }
+    function setBet(n) { betEl.value = Math.max(MIN, Math.min(MAX, Math.floor(n))); sync(); }
+
+    function sync() {
+        var live = round && round.status === "Active";
+        $("betView").hidden = !!live;
+        $("playView").hidden = !live;
+        var b = bet();
+        dealBtn.disabled = busy || !ENABLED || b < MIN || b > MAX || b > Games.balance;
+        if (live) {
+            hiBtn.disabled = busy || round.higherFactor == null;
+            loBtn.disabled = busy || round.lowerFactor == null;
+            $("hiF").textContent = round.higherFactor == null ? "—" : "×" + round.higherFactor;
+            $("loF").textContent = round.lowerFactor == null ? "—" : "×" + round.lowerFactor;
+            cashBtn.disabled = busy || round.step === 0;
+            $("cashAmt").textContent = round.step === 0 ? "" : Games.fmt(round.pot);
+            potEl.textContent = Games.fmt(round.pot);
+            stepEl.textContent = "Right guesses: " + round.step + " / " + round.maxSteps;
+        } else if (!busy && !round) {
+            if (!ENABLED) msg("info", "Hi-Lo is closed right now.");
+            else if (Games.balance < MIN) msg("info", "You need at least " + MIN + " points to play.");
+        }
+    }
+
+    function show(r, outcome) {
+        round = r;
+        drawCard(r.card, true);
+        drawHistory(r.history);
+        if (outcome === "win") { msg("win g-pop", r.status === "Won" ? "🏆 Top of the ladder! +" + Games.fmt(r.payout) : "Right! Pot is now " + Games.fmt(r.pot)); Games.buzz(15); }
+        else if (outcome === "push") msg("info g-pop", "Same card, no change. Guess again.");
+        else if (outcome === "lose") { msg("lose g-pop", "Wrong guess. You lost " + Games.fmt(r.stake) + " points"); cardEl.classList.add("shake"); Games.buzz([40, 40, 40]); }
+        else if (outcome === "cashout") { msg("win g-pop", "💰 Cashed out " + Games.fmt(r.payout) + " points!"); }
+        if (r.status !== "Active") {
+            potEl.textContent = Games.fmt(r.payout);
+            stepEl.textContent = r.status === "Lost" ? "Game over" : "Paid out";
+            if (r.payout > r.stake) Games.confetti(r.payout >= r.stake * 4 ? 120 : 60);
+            round = null;
+            dealBtn.innerHTML = '<i class="fas fa-redo"></i> Deal again';
+        }
+        Games.setBalance(r.balance);
+        sync();
+    }
+
+    function act(url, body) {
+        if (busy) return;
+        busy = true; sync();
+        Games.post(url, body).then(function (r) { busy = false; show(r, r.outcome); })
+            .catch(function (err) { busy = false; sync(); Games.toast(err.message, true); });
+    }
+
+    dealBtn.addEventListener("click", function () { act("/Games/HiLoStart", { bet: bet() }); });
+    hiBtn.addEventListener("click", function () { act("/Games/HiLoGuess", { roundId: round.roundId, higher: true }); });
+    loBtn.addEventListener("click", function () { act("/Games/HiLoGuess", { roundId: round.roundId, higher: false }); });
+    cashBtn.addEventListener("click", function () { act("/Games/HiLoCashOut", { roundId: round.roundId }); });
+
+    $("minus").addEventListener("click", function () { setBet(bet() - (bet() > 50 ? 10 : 1)); });
+    $("plus").addEventListener("click", function () { setBet(bet() + (bet() >= 50 ? 10 : 1)); });
+    document.querySelectorAll("[data-chip]").forEach(function (c) {
+        c.addEventListener("click", function () {
+            var k = c.dataset.chip, b = bet();
+            setBet(k === "min" ? MIN : k === "max" ? Math.min(MAX, Games.balance) : k === "half" ? b / 2 : b * 2);
+        });
+    });
+    betEl.addEventListener("input", sync);
+    betEl.addEventListener("change", function () { setBet(bet()); });
+    document.addEventListener("games:balance", sync);
+
+    if (round) { drawCard(round.card); drawHistory(round.history); msg("info", "Welcome back! Your game is still on."); }
+    sync();
+})();
+</script>
+}

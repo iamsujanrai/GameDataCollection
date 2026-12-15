@@ -19,6 +19,10 @@
                             <th>Order</th>
                             <th>Label</th>
                             <th>Amount</th>
+                            @if (AppConfig.MiniGamesEnabled())
+                            {
+                                <th>Points</th>
+                            }
                             <th>Weight</th>
                             <th>Probability</th>
                             <th>Status</th>
@@ -38,6 +42,10 @@
                                 <td>@prize.SortOrder</td>
                                 <td><strong>@prize.Label</strong></td>
                                 <td>$@prize.Amount.ToString("0.00")</td>
+                                @if (AppConfig.MiniGamesEnabled())
+                                {
+                                    <td>@(prize.Points > 0 ? prize.Points.ToString("N0") : "—")</td>
+                                }
                                 <td>@prize.Weight</td>
                                 <td>
                                     <span class="badge badge-info p-1">@pct%</span>

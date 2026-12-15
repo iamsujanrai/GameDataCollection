@@ -24,6 +24,19 @@
                         <span asp-validation-for="Amount" class="text-danger"></span>
                         <small class="form-text text-muted">Enter 0 for a no-prize slice such as Better Luck Next Time, or a percentage prize.</small>
                     </div>
+                    @if (AppConfig.MiniGamesEnabled())
+                    {
+                    <div class="form-group">
+                        <label asp-for="Points"></label>
+                        <input asp-for="Points" class="form-control" type="number" step="1" min="0" />
+                        <span asp-validation-for="Points" class="text-danger"></span>
+                        <small class="form-text text-muted">Points added to the winner's balance for the mini games and shop. Use 0 for none. A points-only slice (Amount 0, e.g. "50 Points") shows a money-bag icon.</small>
+                    </div>
+                    }
+                    else
+                    {
+                        <input type="hidden" asp-for="Points" />
+                    }
                     <div class="form-group">
                         <label asp-for="Weight"></label>
                         <input asp-for="Weight" class="form-control" type="number" />

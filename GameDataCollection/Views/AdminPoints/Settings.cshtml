@@ -1,0 +1,202 @@
+@model GameDataCollection.ViewModels.MiniGameSettingsViewModel
+@{
+    ViewData["Title"] = "Mini Game Settings";
+}
+
+<form asp-action="Settings" method="post">
+    @Html.AntiForgeryToken()
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="alert alert-danger"><i class="fas fa-exclamation-triangle mr-1"></i> Some values need fixing. See the red notes below.</div>
+    }
+
+    <div class="alert alert-info">
+        <i class="fas fa-info-circle mr-1"></i>
+        <strong>Pays back</strong> is how many points a game returns, on average, for every 100 points played.
+        Below 100% points slowly drain out of the game, so they're worth more in the shop.
+        Memory match is skill-based, so good players can win more than they spend.
+    </div>
+
+    <div class="row">
+        <!-- Scratch -->
+        <div class="col-lg-6">
+            <div class="card card-outline card-danger">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="fas fa-ticket-alt mr-2"></i>Scratch card</h3>
+                    <div class="card-tools"><span class="badge badge-light p-2" id="scratchRtp"></span></div>
+                </div>
+                <div class="card-body">
+                    <div class="custom-control custom-switch mb-3">
+                        <input asp-for="ScratchEnabled" class="custom-control-input" />
+                        <label asp-for="ScratchEnabled" class="custom-control-label"></label>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-6">
+                            <label asp-for="ScratchCost"></label>
+                            <input asp-for="ScratchCost" class="form-control" type="number" min="1" />
+                            <span asp-validation-for="ScratchCost" class="text-danger"></span>
+                        </div>
+                        <div class="form-group col-6">
+                            <label asp-for="ScratchWinChancePercent"></label>
+                            <input asp-for="ScratchWinChancePercent" class="form-control" type="number" min="0" max="100" />
+                            <span asp-validation-for="ScratchWinChancePercent" class="text-danger"></span>
+                        </div>
+                    </div>
+                    <small class="text-muted">A winning card pays 2× (60% of wins), 5× (30%) or 20× (10%) the cost.</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Coin flip -->
+        <div class="col-lg-6">
+            <div class="card card-outline card-warning">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="fas fa-coins mr-2"></i>Coin flip</h3>
+                    <div class="card-tools"><span class="badge badge-light p-2" id="coinRtp"></span></div>
+                </div>
+                <div class="card-body">
+                    <div class="custom-control custom-switch mb-3">
+                        <input asp-for="CoinFlipEnabled" class="custom-control-input" />
+                        <label asp-for="CoinFlipEnabled" class="custom-control-label"></label>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-4">
+                            <label asp-for="CoinFlipMinBet"></label>
+                            <input asp-for="CoinFlipMinBet" class="form-control" type="number" min="1" />
+                            <span asp-validation-for="CoinFlipMinBet" class="text-danger"></span>
+                        </div>
+                        <div class="form-group col-4">
+                            <label asp-for="CoinFlipMaxBet"></label>
+                            <input asp-for="CoinFlipMaxBet" class="form-control" type="number" min="1" />
+                            <span asp-validation-for="CoinFlipMaxBet" class="text-danger"></span>
+                        </div>
+                        <div class="form-group col-4">
+                            <label asp-for="CoinFlipPayoutMultiplier"></label>
+                            <input asp-for="CoinFlipPayoutMultiplier" class="form-control" type="number" step="0.01" min="1" max="10" />
+                            <span asp-validation-for="CoinFlipPayoutMultiplier" class="text-danger"></span>
+                        </div>
+                    </div>
+                    <small class="text-muted">50/50. A win pays the bet times this (e.g. 1.9 = bet 10, get 19 back).</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hi-Lo -->
+        <div class="col-lg-6">
+            <div class="card card-outline card-primary">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="fas fa-sort-amount-up mr-2"></i>Hi-Lo</h3>
+                    <div class="card-tools"><span class="badge badge-light p-2" id="hiloRtp"></span></div>
+                </div>
+                <div class="card-body">
+                    <div class="custom-control custom-switch mb-3">
+                        <input asp-for="HiLoEnabled" class="custom-control-input" />
+                        <label asp-for="HiLoEnabled" class="custom-control-label"></label>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-6">
+                            <label asp-for="HiLoMinBet"></label>
+                            <input asp-for="HiLoMinBet" class="form-control" type="number" min="1" />
+                            <span asp-validation-for="HiLoMinBet" class="text-danger"></span>
+                        </div>
+                        <div class="form-group col-6">
+                            <label asp-for="HiLoMaxBet"></label>
+                            <input asp-for="HiLoMaxBet" class="form-control" type="number" min="1" />
+                            <span asp-validation-for="HiLoMaxBet" class="text-danger"></span>
+                        </div>
+                        <div class="form-group col-6">
+                            <label asp-for="HiLoHouseEdgePercent"></label>
+                            <input asp-for="HiLoHouseEdgePercent" class="form-control" type="number" min="1" max="50" />
+                            <span asp-validation-for="HiLoHouseEdgePercent" class="text-danger"></span>
+                        </div>
+                        <div class="form-group col-6">
+                            <label asp-for="HiLoMaxSteps"></label>
+                            <input asp-for="HiLoMaxSteps" class="form-control" type="number" min="1" max="50" />
+                            <span asp-validation-for="HiLoMaxSteps" class="text-danger"></span>
+                        </div>
+                    </div>
+                    <small class="text-muted">Each right guess multiplies the pot by its fair odds, less the house edge. Same card = no change.</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Memory -->
+        <div class="col-lg-6">
+            <div class="card card-outline card-success">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="fas fa-brain mr-2"></i>Memory match</h3>
+                    <div class="card-tools"><span class="badge badge-light p-2">Skill game</span></div>
+                </div>
+                <div class="card-body">
+                    <div class="custom-control custom-switch mb-3">
+                        <input asp-for="MemoryEnabled" class="custom-control-input" />
+                        <label asp-for="MemoryEnabled" class="custom-control-label"></label>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-6">
+                            <label asp-for="MemoryCost"></label>
+                            <input asp-for="MemoryCost" class="form-control" type="number" min="1" />
+                            <span asp-validation-for="MemoryCost" class="text-danger"></span>
+                        </div>
+                        <div class="form-group col-6">
+                            <label asp-for="MemoryTimeLimitSeconds"></label>
+                            <input asp-for="MemoryTimeLimitSeconds" class="form-control" type="number" min="15" max="600" />
+                            <span asp-validation-for="MemoryTimeLimitSeconds" class="text-danger"></span>
+                        </div>
+                        <div class="form-group col-4">
+                            <label asp-for="MemoryGreatMultiplier"></label>
+                            <input asp-for="MemoryGreatMultiplier" class="form-control" type="number" step="0.1" min="0" />
+                            <span asp-validation-for="MemoryGreatMultiplier" class="text-danger"></span>
+                        </div>
+                        <div class="form-group col-4">
+                            <label asp-for="MemoryGoodMultiplier"></label>
+                            <input asp-for="MemoryGoodMultiplier" class="form-control" type="number" step="0.1" min="0" />
+                            <span asp-validation-for="MemoryGoodMultiplier" class="text-danger"></span>
+                        </div>
+                        <div class="form-group col-4">
+                            <label asp-for="MemoryFinishMultiplier"></label>
+                            <input asp-for="MemoryFinishMultiplier" class="form-control" type="number" step="0.1" min="0" />
+                            <span asp-validation-for="MemoryFinishMultiplier" class="text-danger"></span>
+                        </div>
+                    </div>
+                    <small class="text-muted">6 pairs. Running out of time pays nothing.</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Shop -->
+        <div class="col-lg-6">
+            <div class="card card-outline card-info">
+                <div class="card-header"><h3 class="card-title"><i class="fas fa-store mr-2"></i>Points shop</h3></div>
+                <div class="card-body">
+                    <div class="custom-control custom-switch">
+                        <input asp-for="ShopEnabled" class="custom-control-input" />
+                        <label asp-for="ShopEnabled" class="custom-control-label"></label>
+                    </div>
+                    <small class="text-muted d-block mt-2">Items are managed on <a asp-action="ShopItems">Shop Items</a>.</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary mb-4"><i class="fas fa-save mr-1"></i> Save Settings</button>
+</form>
+
+@section Scripts {
+    <script>
+        $(function () {
+            function badge($el, rtp) {
+                var pct = Math.round(rtp * 1000) / 10;
+                $el.text("Pays back " + pct + "%")
+                   .toggleClass("badge-danger", rtp >= 1).toggleClass("badge-light", rtp < 1);
+            }
+            function update() {
+                badge($("#scratchRtp"), (Number($("#ScratchWinChancePercent").val()) || 0) / 100 * 4.7);
+                badge($("#coinRtp"), (Number($("#CoinFlipPayoutMultiplier").val()) || 0) / 2);
+                badge($("#hiloRtp"), 1 - (Number($("#HiLoHouseEdgePercent").val()) || 0) / 100);
+            }
+            $("input").on("input change", update);
+            update();
+        });
+    </script>
+}

@@ -1,0 +1,84 @@
+@model GameDataCollection.ViewModels.ShopItemViewModel
+@{
+    bool isNew = Model.Id == 0;
+    ViewData["Title"] = isNew ? "Add Shop Item" : "Edit Shop Item";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card card-info">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fas fa-@(isNew ? "plus" : "edit") mr-2"></i>@ViewData["Title"]</h3>
+            </div>
+            <form asp-action="EditShopItem" method="post">
+                @Html.AntiForgeryToken()
+                <input asp-for="Id" type="hidden" />
+                <div class="card-body">
+                    <div class="form-group">
+                        <label asp-for="Kind"></label>
+                        <div class="custom-control custom-radio">
+                            <input class="custom-control-input" type="radio" id="kSpins" name="Kind" value="@ShopItemKinds.BonusSpins" checked="@(Model.Kind == ShopItemKinds.BonusSpins)" />
+                            <label class="custom-control-label" for="kSpins"><strong>Bonus spins</strong>: added to the user's spins straight away</label>
+                        </div>
+                        <div class="custom-control custom-radio">
+                            <input class="custom-control-input" type="radio" id="kCustom" name="Kind" value="@ShopItemKinds.Custom" checked="@(Model.Kind == ShopItemKinds.Custom)" />
+                            <label class="custom-control-label" for="kCustom"><strong>Custom reward</strong>: makes an order you send by hand (e.g. "$5 Free Play")</label>
+                        </div>
+                        <span asp-validation-for="Kind" class="text-danger"></span>
+                    </div>
+                    <div class="form-group">
+                        <label asp-for="Title"></label>
+                        <input asp-for="Title" class="form-control" placeholder="e.g. 3 Bonus Spins" />
+                        <span asp-validation-for="Title" class="text-danger"></span>
+                    </div>
+                    <div class="form-group">
+                        <label asp-for="Description"></label>
+                        <input asp-for="Description" class="form-control" placeholder="Short line shown under the title" />
+                        <span asp-validation-for="Description" class="text-danger"></span>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-6">
+                            <label asp-for="Cost"></label>
+                            <input asp-for="Cost" class="form-control" type="number" min="1" />
+                            <span asp-validation-for="Cost" class="text-danger"></span>
+                        </div>
+                        <div class="form-group col-6" id="spinsGroup">
+                            <label asp-for="SpinCount"></label>
+                            <input asp-for="SpinCount" class="form-control" type="number" min="1" max="100" />
+                            <span asp-validation-for="SpinCount" class="text-danger"></span>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-6">
+                            <label asp-for="Stock"></label>
+                            <input asp-for="Stock" class="form-control" type="number" min="0" />
+                            <span asp-validation-for="Stock" class="text-danger"></span>
+                        </div>
+                        <div class="form-group col-6">
+                            <label asp-for="SortOrder"></label>
+                            <input asp-for="SortOrder" class="form-control" type="number" />
+                        </div>
+                    </div>
+                    <div class="custom-control custom-switch">
+                        <input asp-for="IsActive" class="custom-control-input" />
+                        <label asp-for="IsActive" class="custom-control-label"></label>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <button type="submit" class="btn btn-info"><i class="fas fa-save mr-1"></i> Save</button>
+                    <a asp-action="ShopItems" class="btn btn-secondary ml-2">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            function sync() { $("#spinsGroup").toggle($("#kSpins").is(":checked")); }
+            $("input[name=Kind]").on("change", sync);
+            sync();
+        });
+    </script>
+}

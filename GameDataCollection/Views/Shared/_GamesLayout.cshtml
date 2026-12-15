@@ -1,0 +1,53 @@
+@model GameDataCollection.ViewModels.GamesViewModel
+@*
+    Full-screen layout for the Games tab (hub, mini games, shop).
+    ViewData["Title"] = heading; ViewData["Back"] = where the back arrow goes (none on the hub).
+*@
+@{
+    var title = ViewData["Title"] as string ?? "Games";
+    var back = ViewData["Back"] as string;
+    ViewData["Tab"] = "games";
+    ViewData["TabTheme"] = "dark";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d0524" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Aliya Gaming" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/dist/img/AdminLTELogo.png" />
+    <title>@title - Aliya Gaming</title>
+    <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
+    <link rel="stylesheet" href="~/css/games.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body>
+    @Html.AntiForgeryToken()
+
+    <header class="g-top">
+        @if (!string.IsNullOrEmpty(back))
+        {
+            <a class="back" href="@back" aria-label="Back"><i class="fas fa-arrow-left"></i></a>
+        }
+        <h1>@title</h1>
+        <a class="g-bal" href="/Games/Index" data-balance="@Model.Balance" aria-label="Your points">
+            <span class="g-coin">P</span><span class="num">@Model.Balance.ToString("N0")</span>
+        </a>
+    </header>
+
+    <main class="g-wrap">
+        @RenderBody()
+        <div style="height:24px"></div>
+    </main>
+
+    <div class="ag-tabbar-space"></div>
+    <partial name="_UserTabBar" />
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+    <script src="~/js/games.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

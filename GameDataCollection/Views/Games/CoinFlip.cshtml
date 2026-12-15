@@ -1,0 +1,164 @@
+@model GameDataCollection.ViewModels.GamesViewModel
+@{
+    ViewData["Title"] = "Coin flip";
+    ViewData["Back"] = "/Games/Index";
+    Layout = "_GamesLayout";
+    var s = Model.Settings;
+}
+@section Styles {
+    <style>
+        .stage { height: 220px; display: grid; place-items: center; perspective: 900px; margin-top: 12px; }
+        .coin { width: 160px; height: 160px; position: relative; transform-style: preserve-3d; transition: transform 1.8s cubic-bezier(.2,.75,.25,1); }
+        .coin .face {
+            position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; backface-visibility: hidden;
+            font-size: 64px; box-shadow: inset 0 0 0 8px rgba(0,0,0,.12), inset 0 -10px 18px rgba(0,0,0,.18), 0 16px 30px rgba(0,0,0,.4);
+        }
+        .coin .heads { background: radial-gradient(circle at 35% 30%, #fff4b8, #ffd54a 45%, #e08a00); color: #8a5200; }
+        .coin .tails { background: radial-gradient(circle at 35% 30%, #ffffff, #cfd3de 45%, #8a90a3); color: #4b5163; transform: rotateY(180deg); }
+        .coin .face small { position: absolute; bottom: 22px; font-size: 13px; font-weight: 900; letter-spacing: .12em; }
+        .shadow { width: 120px; height: 16px; border-radius: 50%; background: rgba(0,0,0,.4); filter: blur(6px); margin: -8px auto 0; }
+
+        .sides { display: flex; gap: 10px; }
+        .side {
+            flex: 1; padding: 14px 10px; border-radius: 14px; font-weight: 800; font-size: 16px;
+            background: var(--g-card); border: 2px solid var(--g-line); display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .side[aria-pressed="true"] { border-color: var(--g-gold); background: rgba(255,213,74,.14); }
+        .win-line { text-align: center; margin-top: 10px; font-size: 14px; color: var(--g-muted); }
+        .win-line b { color: var(--g-gold); }
+        .streak { display: flex; gap: 6px; justify-content: center; margin-top: 12px; min-height: 26px; }
+        .streak span { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 900; }
+        .streak .h { background: #ffd54a; color: #7a4a00; } .streak .t { background: #cfd3de; color: #4b5163; }
+    </style>
+}
+
+<div class="stage">
+    <div>
+        <div class="coin" id="coin">
+            <div class="face heads"><i class="fas fa-crown"></i><small>HEADS</small></div>
+            <div class="face tails"><i class="fas fa-star"></i><small>TAILS</small></div>
+        </div>
+        <div class="shadow"></div>
+    </div>
+</div>
+<div class="streak" id="streak" aria-label="Last flips"></div>
+
+<div class="g-result info" id="result">Pick a side and place your bet</div>
+
+<div class="g-card">
+    <div class="sides">
+        <button class="side" data-side="heads" aria-pressed="true"><i class="fas fa-crown"></i> Heads</button>
+        <button class="side" data-side="tails" aria-pressed="false"><i class="fas fa-star"></i> Tails</button>
+    </div>
+    <div class="g-gap"></div>
+    <div class="g-bet">
+        <button class="step" id="minus" aria-label="Lower bet">−</button>
+        <input id="bet" type="number" inputmode="numeric" min="@s.CoinFlipMinBet" max="@s.CoinFlipMaxBet" value="@Math.Max(s.CoinFlipMinBet, Math.Min(10, s.CoinFlipMaxBet))" aria-label="Bet" />
+        <button class="step" id="plus" aria-label="Raise bet">+</button>
+    </div>
+    <div class="g-chips">
+        <button data-chip="min">Min</button>
+        <button data-chip="half">½</button>
+        <button data-chip="double">2×</button>
+        <button data-chip="max">Max</button>
+    </div>
+    <div class="win-line">Win pays <b id="payout"></b></div>
+</div>
+<div class="g-gap"></div>
+<button class="g-btn" id="flip"><i class="fas fa-sync-alt"></i> Flip</button>
+
+@section Scripts {
+<script>
+(function () {
+    "use strict";
+    var MIN = @s.CoinFlipMinBet, MAX = @s.CoinFlipMaxBet, MULT = @s.CoinFlipPayoutMultiplier.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    var ENABLED = @(s.CoinFlipEnabled ? "true" : "false");
+
+    var coin = document.getElementById("coin");
+    var betEl = document.getElementById("bet");
+    var flipBtn = document.getElementById("flip");
+    var resultEl = document.getElementById("result");
+    var payoutEl = document.getElementById("payout");
+    var streakEl = document.getElementById("streak");
+    var side = "heads", busy = false, turns = 0;
+
+    function bet() { return Math.floor(Number(betEl.value) || 0); }
+    function setBet(n) {
+        n = Math.max(MIN, Math.min(MAX, Math.floor(n)));
+        betEl.value = n; sync();
+    }
+    function sync() {
+        var b = bet();
+        payoutEl.textContent = Games.fmt(Math.floor(b * MULT)) + " pts";
+        flipBtn.disabled = busy || !ENABLED || b < MIN || b > MAX || b > Games.balance;
+        if (!busy) {
+            if (!ENABLED) msg("info", "Coin flip is closed right now.");
+            else if (Games.balance < MIN) msg("info", "You need at least " + MIN + " points to play.");
+            else if (b > Games.balance) msg("info", "That's more than you have.");
+        }
+    }
+    function msg(kind, text) {
+        resultEl.className = "g-result"; void resultEl.offsetWidth;   // restart the pop animation
+        resultEl.className = "g-result " + kind; resultEl.textContent = text;
+    }
+
+    document.querySelectorAll(".side").forEach(function (b) {
+        b.addEventListener("click", function () {
+            if (busy) return;
+            side = b.dataset.side;
+            document.querySelectorAll(".side").forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+            Games.buzz(8);
+        });
+    });
+    document.getElementById("minus").addEventListener("click", function () { setBet(bet() - (bet() > 50 ? 10 : 1)); });
+    document.getElementById("plus").addEventListener("click", function () { setBet(bet() + (bet() >= 50 ? 10 : 1)); });
+    document.querySelectorAll("[data-chip]").forEach(function (c) {
+        c.addEventListener("click", function () {
+            var k = c.dataset.chip, b = bet();
+            setBet(k === "min" ? MIN : k === "max" ? Math.min(MAX, Games.balance) : k === "half" ? b / 2 : b * 2);
+        });
+    });
+    betEl.addEventListener("input", sync);
+    betEl.addEventListener("change", function () { setBet(bet()); });
+    document.addEventListener("games:balance", sync);
+
+    flipBtn.addEventListener("click", function () {
+        if (busy) return;
+        busy = true; sync();
+        Games.hold(true);
+        msg("info", "Flipping…");
+        Games.post("/Games/CoinFlipPlay", { side: side, bet: bet() }).then(function (d) {
+            Games.setBalance(d.balance - d.payout, true);
+            // Several full turns, ending on the side it landed
+            turns += 5;
+            var deg = turns * 360 + (d.landed === "tails" ? 180 : 0);
+            coin.style.transform = "rotateY(" + deg + "deg)";
+            turns = Math.ceil(deg / 360);
+            setTimeout(function () {
+                var dot = document.createElement("span");
+                dot.className = d.landed === "heads" ? "h" : "t";
+                dot.textContent = d.landed === "heads" ? "H" : "T";
+                streakEl.prepend(dot);
+                while (streakEl.children.length > 10) streakEl.lastChild.remove();
+
+                if (d.won) {
+                    msg("win g-pop", "🎉 " + (d.landed === "heads" ? "Heads" : "Tails") + "! You won " + Games.fmt(d.payout) + " points");
+                    Games.confetti(50); Games.buzz([30, 60, 30]);
+                } else {
+                    msg("lose g-pop", (d.landed === "heads" ? "Heads" : "Tails") + ". Better luck next flip!");
+                }
+                Games.hold(false);
+                Games.setBalance(d.balance);
+                busy = false; sync();
+            }, 1850);
+        }).catch(function (err) {
+            Games.hold(false);
+            busy = false; msg("info", ""); sync();
+            Games.toast(err.message, true);
+        });
+    });
+
+    sync();
+})();
+</script>
+}

@@ -170,6 +170,273 @@ namespace GameDataCollection.Migrations
                     b.ToTable("GamesRecord");
                 });
 
+            modelBuilder.Entity("GameDataCollection.Models.MiniGameRound", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Game")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<int>("Payout")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("Stake")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StateJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Game", "Status");
+
+                    b.ToTable("MiniGameRounds");
+                });
+
+            modelBuilder.Entity("GameDataCollection.Models.MiniGameSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("CoinFlipEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("CoinFlipMaxBet")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CoinFlipMinBet")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("CoinFlipPayoutMultiplier")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<bool>("HiLoEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("HiLoHouseEdgePercent")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HiLoMaxBet")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HiLoMaxSteps")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HiLoMinBet")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MemoryCost")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("MemoryEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("MemoryFinishMultiplier")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("MemoryGoodMultiplier")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("MemoryGreatMultiplier")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<int>("MemoryTimeLimitSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ScratchCost")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("ScratchEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ScratchWinChancePercent")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("ShopEnabled")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MiniGameSettings");
+                });
+
+            modelBuilder.Entity("GameDataCollection.Models.PointBalance", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("Balance")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("PointBalances");
+                });
+
+            modelBuilder.Entity("GameDataCollection.Models.PointTransaction", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AdminId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BalanceAfter")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("RefId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("PointTransactions");
+                });
+
+            modelBuilder.Entity("GameDataCollection.Models.ShopItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Cost")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SpinCount")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Stock")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ShopItems");
+                });
+
+            modelBuilder.Entity("GameDataCollection.Models.ShopOrder", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Cost")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ResolvedByAdminId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ShopItemId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShopItemId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ShopOrders");
+                });
+
             modelBuilder.Entity("GameDataCollection.Models.SpinHistory", b =>
                 {
                     b.Property<long>("Id")
@@ -222,6 +489,9 @@ namespace GameDataCollection.Migrations
                     b.Property<string>("Label")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("int");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
@@ -579,6 +849,58 @@ namespace GameDataCollection.Migrations
                     b.Navigation("Game");
 
                     b.Navigation("State");
+                });
+
+            modelBuilder.Entity("GameDataCollection.Models.MiniGameRound", b =>
+                {
+                    b.HasOne("GameDataCollection.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("GameDataCollection.Models.PointBalance", b =>
+                {
+                    b.HasOne("GameDataCollection.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("GameDataCollection.Models.PointTransaction", b =>
+                {
+                    b.HasOne("GameDataCollection.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("GameDataCollection.Models.ShopOrder", b =>
+                {
+                    b.HasOne("GameDataCollection.Models.ShopItem", "Item")
+                        .WithMany()
+                        .HasForeignKey("ShopItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GameDataCollection.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("GameDataCollection.Models.SpinHistory", b =>

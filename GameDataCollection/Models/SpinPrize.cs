@@ -13,6 +13,9 @@ namespace GameDataCollection.Models
         [Column(TypeName = "decimal(18,2)")]
         public decimal Amount { get; set; }
 
+        /// <summary>Points added to the winner's balance (0 = none).</summary>
+        public int Points { get; set; }
+
         public int Weight { get; set; } = 10;
         public int SortOrder { get; set; }
         public bool IsActive { get; set; } = true;

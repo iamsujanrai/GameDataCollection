@@ -9,11 +9,13 @@ namespace GameDataCollection.Services
     {
         private readonly UserDbContext _db;
         private readonly ILogger<SpinService> _logger;
+        private readonly IPointsService _points;
 
-        public SpinService(UserDbContext db, ILogger<SpinService> logger)
+        public SpinService(UserDbContext db, ILogger<SpinService> logger, IPointsService points)
         {
             _db = db;
             _logger = logger;
+            _points = points;
         }
 
         public async Task<SpinResult> SpinAsync(string userId)
@@ -66,7 +68,7 @@ namespace GameDataCollection.Services
             var prize = GetRandomPrize(prizes);
             int prizeIndex = prizes.IndexOf(prize);
 
-            _db.SpinHistories.Add(new SpinHistory
+            var history = new SpinHistory
             {
                 UserId = userId,
                 PrizeAmount = prize.Amount,
@@ -74,8 +76,22 @@ namespace GameDataCollection.Services
                 SegmentIndex = prizeIndex,
                 SpunAt = DateTime.UtcNow,
                 IsGrantedSpin = usedGrant   // track whether this consumed a grant
-            });
-            await _db.SaveChangesAsync();
+            };
+            _db.SpinHistories.Add(history);
+
+            if (prize.Points > 0)
+            {
+                // The spin and its points are saved together
+                await using var tx = await _db.Database.BeginTransactionAsync();
+                await _db.SaveChangesAsync();
+                var balance = await PointsLedger.ApplyAsync(_db, userId, prize.Points, PointSources.SpinPrize, prize.Label, history.Id.ToString());
+                await tx.CommitAsync();
+                await _points.NotifyAsync(userId, balance);
+            }
+            else
+            {
+                await _db.SaveChangesAsync();
+            }
 
             return new SpinResult
             {
@@ -83,6 +99,7 @@ namespace GameDataCollection.Services
                 Message = usedGrant ? "Spin completed using a bonus spin." : "Spin completed.",
                 PrizeLabel = prize.Label,
                 PrizeAmount = prize.Amount,
+                PrizePoints = prize.Points,
                 PrizeIndex = prizeIndex,
                 FinalRotationDeg = 0
             };

@@ -1,0 +1,127 @@
+/* Mini games: shared look (dark arcade, gold accents, same family as the Spin page) */
+:root {
+    --g-bg1: #2a0f63; --g-bg2: #0d0524;
+    --g-card: rgba(255,255,255,.07); --g-card-2: rgba(255,255,255,.12);
+    --g-line: rgba(255,255,255,.12);
+    --g-text: #fff; --g-muted: rgba(255,255,255,.62);
+    --g-gold: #ffd54a; --g-gold-2: #ff9f1c;
+    --g-green: #2ee08a; --g-red: #ff5470; --g-blue: #4da3ff; --g-purple: #a46bff;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html { background: var(--g-bg2); }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--g-text); min-height: 100vh; min-height: 100dvh;
+    background: radial-gradient(120% 70% at 50% 0%, var(--g-bg1) 0%, var(--g-bg2) 70%) fixed, var(--g-bg2);
+    display: flex; flex-direction: column;
+}
+button { font: inherit; border: 0; background: none; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+a { color: inherit; text-decoration: none; }
+
+.g-wrap { width: 100%; max-width: 560px; margin: 0 auto; padding: 0 16px; flex: 1; }
+
+/* ── Top bar ── */
+.g-top {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: center; gap: 10px;
+    padding: max(12px, env(safe-area-inset-top)) 16px 10px;
+    background: rgba(13,5,36,.72); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--g-line);
+}
+.g-top .back {
+    width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--g-card); font-size: 16px; flex-shrink: 0;
+}
+.g-top h1 { font-size: 20px; font-weight: 800; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-bal {
+    display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
+    padding: 6px 12px 6px 6px; border-radius: 999px;
+    background: rgba(255,213,74,.12); border: 1px solid rgba(255,213,74,.35);
+    font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums;
+}
+.g-coin {
+    width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center;
+    background: radial-gradient(circle at 35% 30%, #fff4b8, var(--g-gold) 45%, var(--g-gold-2));
+    color: #7a4a00; font-size: 12px; font-weight: 900; box-shadow: inset 0 -2px 0 rgba(0,0,0,.2);
+}
+.g-bal.bump { animation: g-bump .5s; }
+.g-bal.up { border-color: var(--g-green); }
+.g-bal.down { border-color: var(--g-red); }
+@keyframes g-bump { 30% { transform: scale(1.14); } }
+
+/* ── Building blocks ── */
+.g-card { background: var(--g-card); border: 1px solid var(--g-line); border-radius: 18px; padding: 16px; }
+.g-label { font-size: 13px; font-weight: 700; color: var(--g-muted); text-transform: uppercase; letter-spacing: .06em; margin: 22px 4px 8px; }
+.g-sub { color: var(--g-muted); font-size: 14px; line-height: 1.45; }
+.g-center { text-align: center; }
+.g-gap { height: 14px; }
+
+.g-btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+    padding: 15px 18px; border-radius: 14px; font-weight: 800; font-size: 17px;
+    background: linear-gradient(180deg, var(--g-gold), var(--g-gold-2)); color: #3d2200;
+    box-shadow: 0 6px 0 #b26100, 0 10px 24px rgba(255,159,28,.25);
+    transition: transform .08s, box-shadow .08s, opacity .2s;
+}
+.g-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 #b26100; }
+.g-btn:disabled { opacity: .45; }
+.g-btn.ghost { background: var(--g-card-2); color: var(--g-text); box-shadow: none; }
+.g-btn.green { background: linear-gradient(180deg, #4cf0a2, #19b86b); color: #032d18; box-shadow: 0 6px 0 #0d7a45; }
+.g-btn.green:active:not(:disabled) { box-shadow: 0 2px 0 #0d7a45; }
+.g-row { display: flex; gap: 10px; }
+.g-row > * { flex: 1; }
+
+/* Bet picker */
+.g-bet { display: flex; align-items: center; gap: 10px; }
+.g-bet .step {
+    width: 46px; height: 46px; border-radius: 12px; background: var(--g-card-2); font-size: 18px; font-weight: 800; flex-shrink: 0;
+}
+.g-bet input {
+    flex: 1; min-width: 0; height: 46px; border-radius: 12px; border: 1px solid var(--g-line);
+    background: rgba(0,0,0,.25); color: var(--g-text); text-align: center; font: 800 20px/1 inherit;
+    font-variant-numeric: tabular-nums; -moz-appearance: textfield;
+}
+.g-bet input::-webkit-outer-spin-button, .g-bet input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.g-chips { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.g-chips button {
+    flex: 1; min-width: 56px; padding: 8px 0; border-radius: 999px; font-weight: 700; font-size: 13px;
+    background: var(--g-card); border: 1px solid var(--g-line);
+}
+.g-chips button:active { background: var(--g-card-2); }
+
+/* Result line */
+.g-result { min-height: 30px; margin: 14px 0 4px; text-align: center; font-size: 20px; font-weight: 800; }
+.g-result.win { color: var(--g-green); }
+.g-result.lose { color: var(--g-red); }
+.g-result.info { color: var(--g-muted); font-size: 15px; font-weight: 600; }
+.g-pop { animation: g-pop .45s cubic-bezier(.2,1.6,.4,1); }
+@keyframes g-pop { from { transform: scale(.6); opacity: 0; } }
+
+/* Pay table */
+.g-pay { width: 100%; border-collapse: collapse; font-size: 14px; }
+.g-pay td { padding: 7px 4px; border-top: 1px solid var(--g-line); }
+.g-pay tr:first-child td { border-top: 0; }
+.g-pay td:last-child { text-align: right; font-weight: 800; color: var(--g-gold); }
+
+/* Toast */
+.g-toast {
+    position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translate(-50%, 10px);
+    max-width: calc(100% - 32px); background: rgba(0,0,0,.86); color: #fff; font-size: 14px; font-weight: 600;
+    padding: 10px 16px; border-radius: 20px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+    z-index: 60; text-align: center;
+}
+.g-toast.show { opacity: 1; transform: translate(-50%, 0); }
+.g-toast.error { background: #b0213b; }
+
+/* Confetti bits for big wins */
+.g-confetti { position: fixed; inset: 0; pointer-events: none; z-index: 70; overflow: hidden; }
+.g-confetti i {
+    position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px; opacity: .95;
+    animation: g-fall linear forwards;
+}
+@keyframes g-fall { to { transform: translate3d(var(--dx), 105vh, 0) rotate(var(--rot)); } }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

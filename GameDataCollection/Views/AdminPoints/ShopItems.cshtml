@@ -1,0 +1,66 @@
+@model List<GameDataCollection.Models.ShopItem>
+@{
+    ViewData["Title"] = "Shop Items";
+    var sold = ViewBag.SoldCounts as Dictionary<int, int> ?? new();
+}
+
+<div class="card card-info">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title"><i class="fas fa-store mr-2"></i>Points Shop Items</h3>
+        <a asp-action="CreateShopItem" class="btn btn-sm btn-light ml-auto"><i class="fas fa-plus mr-1"></i> Add Item</a>
+    </div>
+    <div class="card-body table-responsive p-0">
+        <table class="table table-hover text-nowrap">
+            <thead>
+                <tr>
+                    <th>Order</th>
+                    <th>Title</th>
+                    <th>Type</th>
+                    <th>Price</th>
+                    <th>Stock</th>
+                    <th>Sold</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var i in Model)
+                {
+                    <tr>
+                        <td>@i.SortOrder</td>
+                        <td><strong>@i.Title</strong>@if (!string.IsNullOrEmpty(i.Description)) {<br /><small class="text-muted">@i.Description</small>}</td>
+                        <td>
+                            @if (i.Kind == ShopItemKinds.BonusSpins)
+                            {
+                                <span class="badge badge-primary p-1"><i class="fas fa-dharmachakra mr-1"></i>@i.SpinCount spin@(i.SpinCount == 1 ? "" : "s")</span>
+                            }
+                            else
+                            {
+                                <span class="badge badge-success p-1"><i class="fas fa-gift mr-1"></i>Custom (admin sends)</span>
+                            }
+                        </td>
+                        <td>@i.Cost.ToString("N0") pts</td>
+                        <td>@(i.Stock?.ToString("N0") ?? "∞")</td>
+                        <td>@(sold.TryGetValue(i.Id, out var n) ? n : 0)</td>
+                        <td>
+                            @if (i.IsActive) { <span class="badge badge-success p-1">Active</span> }
+                            else { <span class="badge badge-secondary p-1">Hidden</span> }
+                        </td>
+                        <td>
+                            <a asp-action="EditShopItem" asp-route-id="@i.Id" class="btn btn-xs btn-warning"><i class="fas fa-edit"></i> Edit</a>
+                            <form asp-action="DeleteShopItem" asp-route-id="@i.Id" method="post" style="display:inline;"
+                                  onsubmit="return confirm('Delete this item?');">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-xs btn-danger"><i class="fas fa-trash"></i> Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">No items yet. Add one, e.g. "3 Bonus Spins" for 150 points.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

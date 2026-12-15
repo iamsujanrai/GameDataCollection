@@ -18,11 +18,14 @@ namespace GameDataCollection.Controllers
         private readonly ISpinService _spinService;
         private readonly UserDbContext _db;
 
-        public ProfileController(UserManager<User> userManager, ISpinService spinService, UserDbContext db)
+        private readonly IPointsService _points;
+
+        public ProfileController(UserManager<User> userManager, ISpinService spinService, UserDbContext db, IPointsService points)
         {
             _userManager = userManager;
             _spinService = spinService;
             _db = db;
+            _points = points;
         }
 
         public async Task<IActionResult> Index()
@@ -55,6 +58,7 @@ namespace GameDataCollection.Controllers
                 FreeSpinsRemaining = freeSpins,
                 GrantedSpinsRemaining = grantedSpins,
                 NextSpinAvailableAt = total == 0 ? await _spinService.GetNextSpinAvailableAtAsync(user.Id) : null,
+                Points = await _points.GetBalanceAsync(user.Id),
                 ReferralCode = referralCode,
                 ReferralLink = $"{Request.Scheme}://{Request.Host}/GameRecord/Create?ref={Uri.EscapeDataString(referralCode)}",
                 ReferredBy = await Referrals.GetReferrerAsync(_db, user.Id),

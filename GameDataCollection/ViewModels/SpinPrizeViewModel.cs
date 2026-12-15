@@ -15,6 +15,10 @@ namespace GameDataCollection.ViewModels
         [Display(Name = "Amount ($)")]
         public decimal Amount { get; set; }
 
+        [Range(0, 1000000, ErrorMessage = "Points must be between 0 and 1,000,000.")]
+        [Display(Name = "Points")]
+        public int Points { get; set; }
+
         [Required]
         [Range(1, 1000, ErrorMessage = "Weight must be between 1 and 1000.")]
         [Display(Name = "Weight (higher = more likely)")]

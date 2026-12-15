@@ -1,0 +1,206 @@
+@model GameDataCollection.ViewModels.GamesViewModel
+@{
+    ViewData["Title"] = "Memory match";
+    ViewData["Back"] = "/Games/Index";
+    Layout = "_GamesLayout";
+    var s = Model.Settings;
+    var web = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+}
+@section Styles {
+    <style>
+        .hud { display: flex; gap: 8px; margin-top: 16px; }
+        .hud div { flex: 1; text-align: center; padding: 10px 6px; border-radius: 14px; background: var(--g-card); border: 1px solid var(--g-line); }
+        .hud small { display: block; font-size: 11px; color: var(--g-muted); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+        .hud b { font-size: 20px; font-variant-numeric: tabular-nums; }
+        .hud .low b { color: var(--g-red); }
+        .bar { height: 6px; border-radius: 3px; background: var(--g-card-2); margin-top: 10px; overflow: hidden; }
+        .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--g-green), var(--g-gold)); transition: width 1s linear; }
+
+        .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; perspective: 800px; }
+        .mc { aspect-ratio: 4 / 4.4; position: relative; transform-style: preserve-3d; transition: transform .35s; cursor: pointer; }
+        .mc.up { transform: rotateY(180deg); }
+        .mc .f { position: absolute; inset: 0; border-radius: 14px; backface-visibility: hidden; display: grid; place-items: center; }
+        .mc .back { background: repeating-linear-gradient(45deg, #5b2bc4 0 9px, #4a1fa6 9px 18px); border: 2px solid rgba(255,255,255,.22);
+                    box-shadow: 0 6px 14px rgba(0,0,0,.3); }
+        .mc .back::after { content: "?"; font-size: 28px; font-weight: 900; color: rgba(255,255,255,.35); }
+        .mc .front { background: #fff; transform: rotateY(180deg); font-size: clamp(30px, 10vw, 46px); box-shadow: 0 6px 14px rgba(0,0,0,.3); }
+        .mc.matched .front { box-shadow: 0 0 0 3px var(--g-green), 0 0 18px rgba(46,224,138,.55); animation: g-pop .45s; }
+        .mc.miss .front { box-shadow: 0 0 0 3px var(--g-red); }
+        .board.off .mc { cursor: default; }
+        .board.idle .mc .back { filter: saturate(.6) brightness(.8); }
+    </style>
+}
+
+<div class="hud">
+    <div id="timeBox"><small>Time</small><b id="time">@s.MemoryTimeLimitSeconds</b></div>
+    <div><small>Pairs</small><b id="pairs">0/6</b></div>
+    <div><small>Misses</small><b id="misses">0</b></div>
+</div>
+<div class="bar"><i id="bar"></i></div>
+
+<div class="board idle off" id="board"></div>
+
+<div class="g-result info" id="result">Find all 6 pairs within @s.MemoryTimeLimitSeconds seconds.</div>
+<button class="g-btn" id="start"><i class="fas fa-play"></i> Play · @s.MemoryCost pts</button>
+
+<div class="g-label">Rewards</div>
+<div class="g-card">
+    <table class="g-pay">
+        <tr><td>Finish with 0–4 misses</td><td>@Math.Floor(s.MemoryCost * s.MemoryGreatMultiplier) pts</td></tr>
+        <tr><td>Finish with 5–8 misses</td><td>@Math.Floor(s.MemoryCost * s.MemoryGoodMultiplier) pts</td></tr>
+        <tr><td>Finish with 9+ misses</td><td>@Math.Floor(s.MemoryCost * s.MemoryFinishMultiplier) pts</td></tr>
+        <tr><td>Time runs out</td><td>0 pts</td></tr>
+    </table>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    "use strict";
+    var COST = @s.MemoryCost, LIMIT = @s.MemoryTimeLimitSeconds;
+    var ENABLED = @(s.MemoryEnabled ? "true" : "false");
+    var round = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ActiveRound, web));
+    var ICONS = [
+        ["fa-gem", "#2d8cff"], ["fa-crown", "#e9a800"], ["fa-heart", "#ff3d68"],
+        ["fa-bolt", "#ff8a00"], ["fa-leaf", "#16b86a"], ["fa-rocket", "#9b5cff"]
+    ];
+    var $ = function (id) { return document.getElementById(id); };
+    var board = $("board"), startBtn = $("start"), resultEl = $("result");
+    var busy = false, deadline = 0, timer = null, cards = [];
+
+    function face(sym) { var ic = ICONS[sym]; return '<i class="fas ' + ic[0] + '" style="color:' + ic[1] + '"></i>'; }
+    function msg(kind, text) {
+        resultEl.className = "g-result"; void resultEl.offsetWidth;
+        resultEl.className = "g-result " + kind; resultEl.textContent = text;
+    }
+
+    function build() {
+        board.innerHTML = ""; cards = [];
+        for (var i = 0; i < 12; i++) {
+            var c = document.createElement("button");
+            c.className = "mc"; c.type = "button"; c.setAttribute("aria-label", "Card " + (i + 1));
+            c.innerHTML = '<span class="f back"></span><span class="f front"></span>';
+            (function (idx) { c.addEventListener("click", function () { flip(idx); }); })(i);
+            board.appendChild(c); cards.push(c);
+        }
+    }
+    function setFace(i, sym, up) {
+        cards[i].querySelector(".front").innerHTML = sym >= 0 ? face(sym) : "";
+        cards[i].classList.toggle("up", !!up);
+    }
+
+    function hud(r) {
+        $("pairs").textContent = r.pairs + "/" + r.totalPairs;
+        $("misses").textContent = r.misses;
+    }
+    function tick() {
+        var left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        $("time").textContent = left;
+        $("timeBox").classList.toggle("low", left <= 10);
+        $("bar").style.width = (left / LIMIT * 100) + "%";
+        if (left <= 0) { stopTimer(); if (round && round.status === "Active") timeUp(); }
+    }
+    function startTimer(secondsLeft) {
+        deadline = Date.now() + secondsLeft * 1000;
+        stopTimer(); tick(); timer = setInterval(tick, 250);
+    }
+    function stopTimer() { clearInterval(timer); timer = null; }
+
+    function timeUp() {
+        round = null;
+        board.classList.add("off");
+        msg("lose g-pop", "⏰ Time's up! Better luck next time");
+        Games.buzz([40, 40, 40]);
+        sync();
+    }
+
+    function sync() {
+        var live = round && round.status === "Active";
+        board.classList.toggle("off", !live);
+        board.classList.toggle("idle", !live && !cards.some(function (c) { return c.classList.contains("up"); }));
+        startBtn.hidden = !!live;
+        startBtn.disabled = busy || !ENABLED || Games.balance < COST;
+        if (!live && !busy) {
+            if (!ENABLED) msg("info", "Memory match is closed right now.");
+            else if (Games.balance < COST && !resultEl.classList.contains("win") && !resultEl.classList.contains("lose")) msg("info", "You need " + COST + " points to play.");
+        }
+    }
+
+    function load(r) {
+        round = r;
+        build();
+        r.cards.forEach(function (sym, i) {
+            if (sym >= 0) { setFace(i, sym, true); if (i !== r.open) cards[i].classList.add("matched"); }
+        });
+        hud(r);
+        startTimer(r.secondsLeft);
+        sync();
+    }
+
+    function flip(i) {
+        if (busy || !round || round.status !== "Active") return;
+        var c = cards[i];
+        if (c.classList.contains("up")) return;
+        busy = true;
+        Games.buzz(8);
+        Games.post("/Games/MemoryFlip", { roundId: round.roundId, index: i }).then(function (r) {
+            busy = false;
+            var f = r.flip;
+            if (r.status === "Expired") { stopTimer(); timeUp(); return; }
+            setFace(f.index, f.symbol, true);
+            if (f.other != null) {
+                if (f.match) {
+                    cards[f.index].classList.add("matched"); cards[f.other].classList.add("matched");
+                } else {
+                    // Show the pair for a moment, then turn them back over
+                    var a = cards[f.index], b = cards[f.other];
+                    a.classList.add("miss"); b.classList.add("miss");
+                    busy = true;
+                    setTimeout(function () {
+                        a.classList.remove("up", "miss"); b.classList.remove("up", "miss");
+                        busy = false;
+                    }, 750);
+                }
+            }
+            round = r;
+            hud(r);
+            if (r.status === "Won") finish(r);
+        }).catch(function (err) {
+            busy = false;
+            Games.toast(err.message, true);
+        });
+    }
+
+    function finish(r) {
+        stopTimer();
+        round = null;
+        var words = { great: "🏆 Amazing memory!", good: "🎉 Nicely done!", finished: "✅ All pairs found!" };
+        msg("win g-pop", (words[r.tier] || "Done!") + " +" + Games.fmt(r.payout) + " points");
+        if (r.payout > r.cost) Games.confetti(r.tier === "great" ? 110 : 60);
+        Games.buzz([30, 60, 30]);
+        Games.setBalance(r.balance);
+        startBtn.innerHTML = '<i class="fas fa-redo"></i> Play again · ' + COST + " pts";
+        sync();
+    }
+
+    startBtn.addEventListener("click", function () {
+        if (busy) return;
+        busy = true; sync();
+        Games.post("/Games/MemoryStart").then(function (r) {
+            busy = false;
+            Games.setBalance(r.balance);
+            msg("info", "Go! Tap two cards to find a pair");
+            load(r);
+        }).catch(function (err) {
+            busy = false; sync();
+            Games.toast(err.message, true);
+        });
+    });
+
+    document.addEventListener("games:balance", sync);
+    build();
+    if (round) { load(round); msg("info", "Welcome back! Your game is still on."); }
+    else { $("bar").style.width = "100%"; sync(); }
+})();
+</script>
+}

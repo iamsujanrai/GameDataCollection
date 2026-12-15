@@ -1,0 +1,95 @@
+@model List<GameDataCollection.Models.ShopOrder>
+@{
+    ViewData["Title"] = "Shop Orders";
+    var status = ViewBag.Status as string ?? "Pending";
+    int pending = ViewBag.PendingCount ?? 0;
+}
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fas fa-receipt mr-2"></i>Shop Orders</h3>
+        <div class="card-tools">
+            <div class="btn-group btn-group-sm">
+                @foreach (var s in new[] { "Pending", "Fulfilled", "Refunded", "All" })
+                {
+                    <a asp-action="ShopOrders" asp-route-status="@s" class="btn @(s == status ? "btn-primary" : "btn-outline-primary")">
+                        @(s == "Fulfilled" ? "Sent" : s)@if (s == "Pending" && pending > 0) {<span class="badge badge-light ml-1">@pending</span>}
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="card-body">
+        @if (status == "Pending")
+        {
+            <p class="text-muted"><i class="fas fa-info-circle mr-1"></i>Custom rewards wait here. Send the reward to the player, then press <strong>Mark sent</strong>. <strong>Refund</strong> gives the points back.</p>
+        }
+        <table id="ordersTbl" class="table table-bordered table-striped">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Date &amp; Time</th>
+                    <th>User</th>
+                    <th>Item</th>
+                    <th>Points</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var o in Model)
+                {
+                    <tr>
+                        <td>@o.Id</td>
+                        <td data-order="@o.CreatedAt.Ticks">@o.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy hh:mm tt")</td>
+                        <td>@(o.User?.FullName ?? "—")<br /><small class="text-muted">@o.User?.Email · @o.User?.PhoneNumber</small></td>
+                        <td><strong>@o.Title</strong></td>
+                        <td>@o.Cost.ToString("N0")</td>
+                        <td>
+                            @switch (o.Status)
+                            {
+                                case ShopOrderStatus.Pending: <span class="badge badge-warning p-1">Pending</span> break;
+                                case ShopOrderStatus.Fulfilled: <span class="badge badge-success p-1">Sent</span> break;
+                                default: <span class="badge badge-secondary p-1">Refunded</span> break;
+                            }
+                            @if (o.ResolvedAt.HasValue)
+                            {
+                                <br /><small class="text-muted">@o.ResolvedAt.Value.ToLocalTime().ToString("MMM dd, hh:mm tt")</small>
+                            }
+                        </td>
+                        <td>
+                            @if (o.Status == ShopOrderStatus.Pending)
+                            {
+                                <form asp-action="FulfillOrder" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@o.Id" />
+                                    <input type="hidden" name="status" value="@status" />
+                                    <button class="btn btn-xs btn-success"><i class="fas fa-check"></i> Mark sent</button>
+                                </form>
+                                <form asp-action="RefundOrder" method="post" class="d-inline"
+                                      onsubmit="return confirm('Refund @o.Cost points to @(o.User?.FullName ?? "this user")?');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@o.Id" />
+                                    <input type="hidden" name="status" value="@status" />
+                                    <button class="btn btn-xs btn-outline-danger"><i class="fas fa-undo"></i> Refund</button>
+                                </form>
+                            }
+                            <a href="/Chat/AdminChat?userId=@o.UserId" class="btn btn-xs btn-outline-primary" title="Message"><i class="fas fa-comment"></i></a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            $('#ordersTbl').DataTable({
+                paging: true, searching: true, ordering: true, order: [[0, "desc"]], info: true, autoWidth: false, pageLength: 25,
+                language: { emptyTable: "No orders here." }
+            });
+        });
+    </script>
+}

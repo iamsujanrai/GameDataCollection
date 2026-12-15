@@ -1,0 +1,87 @@
+@model GameDataCollection.ViewModels.PointsLedgerViewModel
+@{
+    ViewData["Title"] = "Points Ledger";
+}
+
+<link rel="stylesheet" href="~/plugins/select2/css/select2.min.css" />
+<link rel="stylesheet" href="~/plugins/select2-bootstrap4-theme/select2-bootstrap4.min.css" />
+
+<div class="row">
+    <div class="col-sm-6 col-lg-3">
+        <div class="small-box bg-warning">
+            <div class="inner"><h3>@Model.TotalPoints.ToString("N0")</h3><p>Points held by players</p></div>
+            <div class="icon"><i class="fas fa-coins"></i></div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="small-box bg-info">
+            <div class="inner"><h3>@Model.PlayersWithPoints.ToString("N0")</h3><p>Players with points</p></div>
+            <div class="icon"><i class="fas fa-users"></i></div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fas fa-book mr-2"></i>Every points change (latest 2,000)</h3>
+        <div class="card-tools">
+            <a asp-action="GrantPoints" asp-route-userId="@Model.UserId" class="btn btn-sm btn-warning"><i class="fas fa-coins mr-1"></i>Grant Points</a>
+        </div>
+    </div>
+    <div class="card-body">
+        <form method="get" asp-action="Ledger" class="form-group row">
+            <label for="userId" class="col-sm-2 col-form-label">Filter by user</label>
+            <div class="col-sm-6">
+                <select id="userId" name="userId" class="form-control">
+                    <option value="">-- All users --</option>
+                    @foreach (var u in Model.AllUsers)
+                    {
+                        <option value="@u.Id" selected="@(u.Id == Model.UserId)">@u.FullName (@u.Email)</option>
+                    }
+                </select>
+            </div>
+        </form>
+
+        <table id="ledgerTbl" class="table table-bordered table-striped">
+            <thead>
+                <tr>
+                    <th>Date &amp; Time</th>
+                    <th>User</th>
+                    <th>What</th>
+                    <th>Note</th>
+                    <th>Change</th>
+                    <th>Balance</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var t in Model.Transactions)
+                {
+                    Model.Users.TryGetValue(t.UserId, out var u);
+                    Model.Users.TryGetValue(t.AdminId ?? "", out var admin);
+                    <tr>
+                        <td data-order="@t.CreatedAt.Ticks">@t.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy hh:mm tt")</td>
+                        <td>@(u?.FullName ?? "—")<br /><small class="text-muted">@u?.Email</small></td>
+                        <td>@PointSources.Describe(t.Source)</td>
+                        <td>@t.Note@(admin != null ? $" (by {admin.FullName ?? admin.Email})" : "")</td>
+                        <td data-order="@t.Amount" class="font-weight-bold @(t.Amount > 0 ? "text-success" : "text-danger")">@(t.Amount > 0 ? "+" : "")@t.Amount.ToString("N0")</td>
+                        <td data-order="@t.BalanceAfter">@t.BalanceAfter.ToString("N0")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/plugins/select2/js/select2.full.min.js"></script>
+    <script>
+        $(function () {
+            $('#ledgerTbl').DataTable({
+                paging: true, lengthChange: true, searching: true, ordering: true, order: [[0, "desc"]],
+                info: true, autoWidth: false, responsive: false, pageLength: 25
+            });
+            $('#userId').select2({ theme: 'bootstrap4', width: '100%', placeholder: '-- All users --', allowClear: true })
+                .on('change', function () { this.form.submit(); });
+        });
+    </script>
+}

@@ -10,6 +10,9 @@ namespace GameDataCollection.ViewModels
         public int FreeSpinsRemaining { get; set; }
         public int GrantedSpinsRemaining { get; set; }
         public DateTime? NextSpinAvailableAt { get; set; }
+
+        /// <summary>Points to spend on mini games and in the shop.</summary>
+        public int Points { get; set; }
         public GameRecord? GameRecord { get; set; }
 
         /// <summary>When the login account was created (UTC); see AccountCreatedDate.</summary>

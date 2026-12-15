@@ -1,0 +1,74 @@
+@model GameDataCollection.ViewModels.GrantPointsViewModel
+@{
+    ViewData["Title"] = "Grant Points";
+}
+
+<link rel="stylesheet" href="~/plugins/select2/css/select2.min.css" />
+<link rel="stylesheet" href="~/plugins/select2-bootstrap4-theme/select2-bootstrap4.min.css" />
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card card-warning">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fas fa-coins mr-2"></i>Give or Remove Points</h3>
+            </div>
+            <form asp-action="GrantPoints" method="post">
+                @Html.AntiForgeryToken()
+                <div class="card-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle mr-1"></i>
+                        Points are spent on the mini games and in the points shop. Enter a negative number to take points away.
+                        A balance never goes below 0.
+                    </div>
+
+                    <div class="form-group">
+                        <label asp-for="UserId">User</label>
+                        <select asp-for="UserId" class="form-control select2-user">
+                            <option value="">-- Select User --</option>
+                            @foreach (var user in Model.Users)
+                            {
+                                <option value="@user.Id">@user.FullName (@user.Email)</option>
+                            }
+                        </select>
+                        <span asp-validation-for="UserId" class="text-danger"></span>
+                        <small class="form-text text-muted">Start typing a name or email to search.</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label asp-for="Amount"></label>
+                        <input asp-for="Amount" class="form-control" type="number" step="1" />
+                        <span asp-validation-for="Amount" class="text-danger"></span>
+                        <div class="mt-2">
+                            @foreach (var n in new[] { 50, 100, 250, 500, 1000 })
+                            {
+                                <button type="button" class="btn btn-xs btn-outline-secondary mr-1 quick-amt" data-amt="@n">+@n</button>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label asp-for="Note"></label>
+                        <input asp-for="Note" class="form-control" placeholder="e.g. Weekly bonus, contest winner..." />
+                        <span asp-validation-for="Note" class="text-danger"></span>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <button type="submit" class="btn btn-warning">
+                        <i class="fas fa-paper-plane mr-1"></i> Save
+                    </button>
+                    <a asp-action="Ledger" class="btn btn-link">View points ledger</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/plugins/select2/js/select2.full.min.js"></script>
+    <script>
+        $(function () {
+            $('.select2-user').select2({ theme: 'bootstrap4', width: '100%', placeholder: '-- Select User --', allowClear: true });
+            $('.quick-amt').on('click', function () { $('#Amount').val($(this).data('amt')); });
+        });
+    </script>
+}

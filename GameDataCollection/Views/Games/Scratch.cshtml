@@ -1,0 +1,196 @@
+@model GameDataCollection.ViewModels.GamesViewModel
+@{
+    ViewData["Title"] = "Scratch card";
+    ViewData["Back"] = "/Games/Index";
+    Layout = "_GamesLayout";
+    var s = Model.Settings;
+}
+@section Styles {
+    <style>
+        .ticket {
+            margin-top: 16px; padding: 18px 16px 20px; border-radius: 22px; position: relative;
+            background: linear-gradient(160deg, #ff5f9e 0%, #ff9f1c 100%);
+            box-shadow: 0 14px 34px rgba(255,95,158,.28);
+        }
+        .ticket::before, .ticket::after {   /* ticket notches */
+            content: ""; position: absolute; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%;
+            background: #170936;
+        }
+        .ticket::before { left: -11px; } .ticket::after { right: -11px; }
+        .ticket h2 { text-align: center; font-size: 22px; font-weight: 900; letter-spacing: .04em; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.18); }
+        .ticket .tag { text-align: center; color: rgba(255,255,255,.88); font-size: 13px; font-weight: 600; margin-top: 2px; }
+        .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+        .tile {
+            position: relative; aspect-ratio: 1; border-radius: 16px; overflow: hidden;
+            background: #fffaf0; display: grid; place-items: center; font-size: clamp(38px, 12vw, 58px);
+            box-shadow: inset 0 0 0 3px rgba(255,255,255,.6);
+            touch-action: none; user-select: none; -webkit-user-select: none;
+        }
+        .tile .sym { transition: transform .3s; }
+        .tile.win { animation: g-pop .5s cubic-bezier(.2,1.6,.4,1); box-shadow: inset 0 0 0 4px #2ee08a, 0 0 22px rgba(46,224,138,.7); }
+        .tile canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; transition: opacity .35s; }
+        .tile canvas.gone { opacity: 0; pointer-events: none; }
+        .tile .blank { color: #d9c9a8; font-size: 28px; }
+        .hint { text-align: center; color: rgba(255,255,255,.95); font-size: 13px; font-weight: 700; margin-top: 12px; min-height: 18px; }
+    </style>
+}
+
+<div class="ticket">
+    <h2>LUCKY SCRATCH</h2>
+    <div class="tag">Match 3 symbols to win</div>
+    <div class="tiles" id="tiles">
+        <div class="tile"><span class="blank"><i class="fas fa-question"></i></span></div>
+        <div class="tile"><span class="blank"><i class="fas fa-question"></i></span></div>
+        <div class="tile"><span class="blank"><i class="fas fa-question"></i></span></div>
+    </div>
+    <div class="hint" id="hint"></div>
+</div>
+
+<div class="g-result info" id="result">Each card costs @s.ScratchCost points.</div>
+
+<div class="g-row">
+    <button class="g-btn" id="buy"><i class="fas fa-ticket-alt"></i> Buy a card · @s.ScratchCost</button>
+</div>
+<div class="g-gap"></div>
+<button class="g-btn ghost" id="revealAll" hidden><i class="fas fa-magic"></i> Reveal all</button>
+
+<div class="g-label">Prizes</div>
+<div class="g-card">
+    <table class="g-pay">
+        <tr><td>💎 💎 💎</td><td>@(s.ScratchCost * 20) pts</td></tr>
+        <tr><td>🔔 🔔 🔔</td><td>@(s.ScratchCost * 5) pts</td></tr>
+        <tr><td>🍒 🍒 🍒</td><td>@(s.ScratchCost * 2) pts</td></tr>
+    </table>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    "use strict";
+    var COST = @s.ScratchCost;
+    var ENABLED = @(s.ScratchEnabled ? "true" : "false");
+    var SYMBOLS = ["🍒", "🔔", "💎", "🍋", "🍀", "⭐"];
+
+    var tilesEl = document.getElementById("tiles");
+    var buyBtn = document.getElementById("buy");
+    var revealBtn = document.getElementById("revealAll");
+    var resultEl = document.getElementById("result");
+    var hintEl = document.getElementById("hint");
+
+    var game = null;    // { data, revealed: [bool] }
+
+    function syncBuy() {
+        buyBtn.disabled = !ENABLED || !!game || Games.balance < COST;
+        if (!ENABLED) resultEl.textContent = "Scratch cards are closed right now.";
+        else if (!game && Games.balance < COST) { resultEl.className = "g-result info"; resultEl.textContent = "You need " + COST + " points to play."; }
+    }
+    document.addEventListener("games:balance", syncBuy);
+
+    function foil(canvas) {
+        var r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
+        var c = canvas.getContext("2d");
+        var g = c.createLinearGradient(0, 0, canvas.width, canvas.height);
+        g.addColorStop(0, "#d9d9e3"); g.addColorStop(.5, "#a9abb8"); g.addColorStop(1, "#e6e6ee");
+        c.fillStyle = g; c.fillRect(0, 0, canvas.width, canvas.height);
+        // Sparkle dots and a coin mark so it reads as a scratch area
+        c.fillStyle = "rgba(255,255,255,.35)";
+        for (var i = 0; i < 40; i++) { c.beginPath(); c.arc(Math.random() * canvas.width, Math.random() * canvas.height, (Math.random() * 2 + 1) * dpr, 0, 7); c.fill(); }
+        c.fillStyle = "rgba(80,80,100,.55)";
+        c.font = "900 " + Math.round(canvas.width * .14) + "px -apple-system, Segoe UI, sans-serif";
+        c.textAlign = "center"; c.textBaseline = "middle";
+        c.fillText("SCRATCH", canvas.width / 2, canvas.height / 2);
+        return c;
+    }
+
+    function makeScratchable(tile, i) {
+        var canvas = document.createElement("canvas");
+        tile.appendChild(canvas);
+        var c = foil(canvas), dpr = window.devicePixelRatio || 1;
+        var down = false, last = null, moves = 0;
+
+        function pos(e) {
+            var r = canvas.getBoundingClientRect();
+            return { x: (e.clientX - r.left) * dpr, y: (e.clientY - r.top) * dpr };
+        }
+        function scratch(p) {
+            c.globalCompositeOperation = "destination-out";
+            c.lineWidth = 34 * dpr; c.lineCap = "round"; c.lineJoin = "round";
+            c.beginPath();
+            if (last) { c.moveTo(last.x, last.y); c.lineTo(p.x, p.y); c.stroke(); }
+            c.beginPath(); c.arc(p.x, p.y, 17 * dpr, 0, 7); c.fill();
+            last = p;
+            if (++moves % 6 === 0 && cleared() > .5) reveal(i);
+        }
+        function cleared() {
+            var d = c.getImageData(0, 0, canvas.width, canvas.height).data, clear = 0, n = 0;
+            for (var k = 3; k < d.length; k += 64) { n++; if (d[k] === 0) clear++; }
+            return clear / n;
+        }
+        canvas.addEventListener("pointerdown", function (e) { down = true; last = null; canvas.setPointerCapture(e.pointerId); scratch(pos(e)); Games.buzz(8); });
+        canvas.addEventListener("pointermove", function (e) { if (down) scratch(pos(e)); });
+        ["pointerup", "pointercancel"].forEach(function (t) { canvas.addEventListener(t, function () { down = false; last = null; }); });
+    }
+
+    function reveal(i) {
+        if (!game || game.revealed[i]) return;
+        game.revealed[i] = true;
+        var cv = tilesEl.children[i].querySelector("canvas");
+        if (cv) cv.classList.add("gone");
+        var left = game.revealed.filter(function (x) { return !x; }).length;
+        hintEl.textContent = left ? left + " to go…" : "";
+        if (!left) finish();
+    }
+
+    function finish() {
+        var d = game.data;
+        revealBtn.hidden = true;
+        Games.hold(false);
+        Games.setBalance(d.balance);
+        if (d.payout > 0) {
+            Array.prototype.forEach.call(tilesEl.children, function (t) { t.classList.add("win"); });
+            resultEl.className = "g-result win g-pop";
+            resultEl.textContent = "🎉 You won " + Games.fmt(d.payout) + " points!";
+            Games.confetti(d.multiplier >= 5 ? 120 : 60);
+            Games.buzz([30, 60, 30]);
+        } else {
+            resultEl.className = "g-result lose g-pop";
+            resultEl.textContent = "No match this time";
+        }
+        game = null;
+        buyBtn.innerHTML = '<i class="fas fa-redo"></i> Play again · ' + COST;
+        syncBuy();
+    }
+
+    buyBtn.addEventListener("click", function () {
+        if (game) return;
+        buyBtn.disabled = true;
+        Games.hold(true);
+        resultEl.className = "g-result info"; resultEl.textContent = "Getting your card…";
+        Games.post("/Games/ScratchPlay").then(function (d) {
+            game = { data: d, revealed: [false, false, false] };
+            Games.setBalance(d.balance - d.payout, true);   // the cost comes off now; any win shows at the reveal
+            tilesEl.innerHTML = "";
+            d.tiles.forEach(function (sym, i) {
+                var t = document.createElement("div");
+                t.className = "tile";
+                t.innerHTML = '<span class="sym">' + SYMBOLS[sym] + "</span>";
+                tilesEl.appendChild(t);
+                makeScratchable(t, i);
+            });
+            resultEl.textContent = "Scratch the tiles!";
+            hintEl.textContent = "Rub each tile with your finger";
+            revealBtn.hidden = false;
+        }).catch(function (err) {
+            Games.hold(false);
+            resultEl.className = "g-result info"; resultEl.textContent = "";
+            Games.toast(err.message, true);
+            syncBuy();
+        });
+    });
+
+    revealBtn.addEventListener("click", function () { [0, 1, 2].forEach(reveal); });
+    syncBuy();
+})();
+</script>
+}

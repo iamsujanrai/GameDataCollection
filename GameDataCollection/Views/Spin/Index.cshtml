@@ -594,7 +594,7 @@ else
 
     // ── Prize data ───────────────────────────────────────────
     const items = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
-        Model.Select(p => new { title = p.Label, amount = p.Amount })));
+        Model.Select(p => new { title = p.Label, amount = p.Amount, points = p.Points })));
 
     const wheelCv  = document.getElementById('wheel');
     const frameCv  = document.getElementById('frame');
@@ -651,6 +651,7 @@ else
     const PERCENT_ICONS = XMAS ? ['\u{2B50}', '\u{1F385}', '\u{2744}\u{FE0F}']           // star, Santa, snowflake
                                : ['\u{2B50}', '\u{1F525}', '\u{1F4AF}'];                 // star, fire, 100
     const LOSE_ICON     = XMAS ? '\u{1F976}' : '\u{1F61E}';                              // cold face / sad face
+    const POINTS_ICON   = '\u{1F4B0}';                                                   // money bag (points prizes)
 
     // Split "$5 Free Play" into a big headline and a small sub-line
     function parseLabel(label) {
@@ -672,17 +673,19 @@ else
         const segs = items.map((it, i) => {
             const label  = it.title || '';
             const amount = Number(it.amount) || 0;
+            const points = Number(it.points) || 0;
             const parts  = parseLabel(label);
-            const isLoss = amount <= 0 && !/%/.test(label);
+            const isLoss = amount <= 0 && points <= 0 && !/%/.test(label);
 
             let icon;
             if (isLoss)              icon = LOSE_ICON;
+            else if (amount <= 0 && points > 0) icon = POINTS_ICON;
             else if (/%/.test(label)) icon = PERCENT_ICONS[percent++ % PERCENT_ICONS.length];
             else                      icon = MONEY_ICONS[money++ % MONEY_ICONS.length];
 
             if (!isLoss && amount > bestAmount) { bestAmount = amount; bestIdx = i; }
 
-            return { label, amount, icon, isLoss, lucky: false, ...parts };
+            return { label, amount, points, icon, isLoss, lucky: false, ...parts };
         });
 
         // Mark the biggest prize so it gets the LUCKY PRIZE ribbon
@@ -1018,7 +1021,7 @@ else
         if (PREVIEW) {
             // Admin preview: land on a random slice, nothing is saved
             const idx = Math.floor(Math.random() * segments.length);
-            data = { prizeIndex: idx, prizeLabel: segments[idx].label, prizeAmount: segments[idx].amount };
+            data = { prizeIndex: idx, prizeLabel: segments[idx].label, prizeAmount: segments[idx].amount, prizePoints: segments[idx].points };
         } else {
         const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
         try {
@@ -1064,10 +1067,12 @@ else
 
         setTimeout(() => {
             // A zero-amount slice (e.g. "Better Luck Next Time") isn't a win
-            const isWin = Number(data.prizeAmount) > 0 || /%/.test(data.prizeLabel || '');
+            const pts   = Number(data.prizePoints) || 0;
+            const isWin = Number(data.prizeAmount) > 0 || pts > 0 || /%/.test(data.prizeLabel || '');
             if (isWin) XmasSound.win(); else XmasSound.lose();
             statusEl.textContent = isWin ? (XMAS ? '🎄 Ho ho ho! Congratulations!' : '🎉 Congratulations!') : '😔 Not this time';
             winnerEl.textContent = isWin ? `You won: ${data.prizeLabel}!` : `${data.prizeLabel}`;
+            if (pts > 0 && !/point/i.test(data.prizeLabel || '')) winnerEl.textContent += ` (+${pts.toLocaleString()} points)`;
             winnerEl.className   = '';
             isSpinning = false;
             syncSpinButton();

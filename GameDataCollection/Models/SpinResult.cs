@@ -16,6 +16,7 @@
         public string Message { get; set; }
         public string PrizeLabel { get; set; }
         public decimal PrizeAmount { get; set; }
+        public int PrizePoints { get; set; }     // points added to the balance
         public int PrizeIndex { get; set; }      // which slice
         public double FinalRotationDeg { get; set; } // degrees to rotate the wheel
     }

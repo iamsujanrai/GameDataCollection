@@ -19,6 +19,10 @@ namespace GameDataCollection.DbContext
             //    .HasMaxLength(36);
             base.OnModelCreating(modelBuilder);
 
+            modelBuilder.Entity<PointTransaction>().HasIndex(t => new { t.UserId, t.CreatedAt });
+            modelBuilder.Entity<MiniGameRound>().HasIndex(r => new { r.UserId, r.Game, r.Status });
+            modelBuilder.Entity<ShopOrder>().HasIndex(o => o.Status);
+
             foreach (var foreignKey in modelBuilder.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
             {
                 foreignKey.DeleteBehavior = DeleteBehavior.Restrict;
@@ -37,5 +41,11 @@ namespace GameDataCollection.DbContext
         public DbSet<UserSpinGrant> UserSpinGrants { get; set; }
         public DbSet<ChatMessage> ChatMessages { get; set; }
         public DbSet<UserPushSubscription> PushSubscriptions { get; set; }
+        public DbSet<PointBalance> PointBalances { get; set; }
+        public DbSet<PointTransaction> PointTransactions { get; set; }
+        public DbSet<MiniGameRound> MiniGameRounds { get; set; }
+        public DbSet<MiniGameSettings> MiniGameSettings { get; set; }
+        public DbSet<ShopItem> ShopItems { get; set; }
+        public DbSet<ShopOrder> ShopOrders { get; set; }
     }
 }

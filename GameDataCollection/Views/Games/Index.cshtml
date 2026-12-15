@@ -1,0 +1,124 @@
+@model GameDataCollection.ViewModels.GamesViewModel
+@{
+    ViewData["Title"] = "Games";
+    Layout = "_GamesLayout";
+    var s = Model.Settings;
+    string Utc(DateTime d) => DateTime.SpecifyKind(d, DateTimeKind.Utc).ToString("o");
+
+    var games = new List<(bool On, string Url, string Icon, string Name, string Blurb, string Price, string Tint)>
+    {
+        (s.ScratchEnabled, "/Games/Scratch", "fa-ticket-alt", "Scratch card", "Match 3 to win up to 20×", $"{s.ScratchCost} pts", "linear-gradient(135deg,#ff5f9e,#ff9f1c)"),
+        (s.CoinFlipEnabled, "/Games/CoinFlip", "fa-coins", "Coin flip", $"Call it right, win {s.CoinFlipPayoutMultiplier:0.##}×", $"{s.CoinFlipMinBet}–{s.CoinFlipMaxBet} pts", "linear-gradient(135deg,#ffd54a,#ff8a00)"),
+        (s.HiLoEnabled, "/Games/HiLo", "fa-sort-amount-up", "Hi-Lo", "Higher or lower? Build the pot", $"{s.HiLoMinBet}–{s.HiLoMaxBet} pts", "linear-gradient(135deg,#4da3ff,#a46bff)"),
+        (s.MemoryEnabled, "/Games/Memory", "fa-brain", "Memory match", $"Find 6 pairs, win up to {s.MemoryGreatMultiplier:0.##}×", $"{s.MemoryCost} pts", "linear-gradient(135deg,#2ee08a,#00a2c7)"),
+    };
+    var open = games.Where(g => g.On).ToList();
+}
+@section Styles {
+    <style>
+        .hero { margin-top: 16px; padding: 20px 18px; text-align: center; position: relative; overflow: hidden;
+                background: linear-gradient(160deg, rgba(255,213,74,.18), rgba(164,107,255,.14)); }
+        .hero .big { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 42px; font-weight: 900; font-variant-numeric: tabular-nums; }
+        .hero .big .g-coin { width: 40px; height: 40px; font-size: 20px; }
+        .hero p { margin-top: 6px; }
+
+        .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .tile { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px;
+                background: var(--g-card); border: 1px solid var(--g-line); transition: transform .1s; min-width: 0; }
+        .tile:active { transform: scale(.97); }
+        .tile .ico { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; color: #fff;
+                     box-shadow: 0 6px 16px rgba(0,0,0,.25); }
+        .tile b { font-size: 16px; }
+        .tile small { color: var(--g-muted); font-size: 13px; line-height: 1.35; flex: 1; }
+        .tile .price { align-self: flex-start; font-size: 12px; font-weight: 800; color: var(--g-gold);
+                       background: rgba(255,213,74,.12); padding: 4px 9px; border-radius: 999px; }
+
+        .shop { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 18px;
+                background: linear-gradient(135deg, rgba(46,224,138,.18), rgba(77,163,255,.14)); border: 1px solid var(--g-line); }
+        .shop .ico { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 22px;
+                     background: linear-gradient(135deg,#2ee08a,#19b86b); color: #032d18; flex-shrink: 0; }
+        .shop div { flex: 1; min-width: 0; }
+        .shop b { display: block; font-size: 16px; }
+        .shop i.fa-chevron-right { color: var(--g-muted); }
+
+        .act { padding: 4px 0; }
+        .act .row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--g-line); }
+        .act .row:first-child { border-top: 0; }
+        .act .row div { flex: 1; min-width: 0; }
+        .act .row b { display: block; font-size: 14px; font-weight: 600; }
+        .act .row small { color: var(--g-muted); font-size: 12px; }
+        .act .amt { font-weight: 800; font-variant-numeric: tabular-nums; }
+        .act .amt.plus { color: var(--g-green); }
+        .act .amt.minus { color: var(--g-muted); }
+        .empty { padding: 18px; text-align: center; color: var(--g-muted); font-size: 14px; }
+    </style>
+}
+
+<div class="g-card hero">
+    <div class="g-sub">Your points</div>
+    <div class="big"><span class="g-coin">P</span><span data-balance="@Model.Balance"><span class="num">@Model.Balance.ToString("N0")</span></span></div>
+    <p class="g-sub">Win points on the wheel or get them as gifts, then play or shop with them.</p>
+</div>
+
+<div class="g-label">Play</div>
+@if (open.Any())
+{
+    <div class="tiles">
+        @foreach (var g in open)
+        {
+            <a class="tile" href="@g.Url">
+                <span class="ico" style="background:@g.Tint"><i class="fas @g.Icon"></i></span>
+                <b>@g.Name</b>
+                <small>@g.Blurb</small>
+                <span class="price">@g.Price</span>
+            </a>
+        }
+    </div>
+}
+else
+{
+    <div class="g-card empty">No games are open right now. Check back soon!</div>
+}
+
+@if (s.ShopEnabled)
+{
+    <div class="g-label">Spend</div>
+    <a class="shop" href="/Games/Shop">
+        <span class="ico"><i class="fas fa-store"></i></span>
+        <div>
+            <b>Points shop</b>
+            <span class="g-sub">Trade points for bonus spins and rewards</span>
+        </div>
+        <i class="fas fa-chevron-right"></i>
+    </a>
+}
+
+<div class="g-label">Recent activity</div>
+<div class="g-card act" style="padding:0">
+    @if (Model.Recent.Any())
+    {
+        foreach (var t in Model.Recent)
+        {
+            <div class="row">
+                <div>
+                    <b>@PointSources.Describe(t.Source)@(string.IsNullOrEmpty(t.Note) || t.Note == "Win" ? "" : $" · {t.Note}")@(t.Note == "Win" ? " win" : "")</b>
+                    <small class="local-time" data-utc="@Utc(t.CreatedAt)">@t.CreatedAt.ToString("MMM d, h:mm tt")</small>
+                </div>
+                <span class="amt @(t.Amount > 0 ? "plus" : "minus")">@(t.Amount > 0 ? "+" : "")@t.Amount.ToString("N0")</span>
+            </div>
+        }
+    }
+    else
+    {
+        <div class="empty">No activity yet.</div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll(".local-time").forEach(function (el) {
+            var d = new Date(el.dataset.utc);
+            if (!isNaN(d)) el.textContent = d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+        });
+    </script>
+}

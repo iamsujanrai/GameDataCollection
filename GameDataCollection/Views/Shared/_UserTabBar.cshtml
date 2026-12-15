@@ -1,6 +1,6 @@
 @*
     Messenger-style bottom tab bar for the user's full-screen pages.
-    Set ViewData["Tab"] to "chats", "spin" or "profile" before rendering.
+    Set ViewData["Tab"] to "chats", "spin", "games" or "profile" before rendering.
     Set ViewData["TabTheme"] = "dark" on dark pages.
 *@
 @{
@@ -48,6 +48,13 @@
         <i class="fas fa-dharmachakra"></i>
         <span>Spin</span>
     </a>
+    @if (AppConfig.MiniGamesEnabled())
+    {
+        <a class="ag-tab@(tab == "games" ? " active" : "")" href="/Games/Index" @(tab == "games" ? "aria-current=page" : "")>
+            <i class="fas fa-gamepad"></i>
+            <span>Games</span>
+        </a>
+    }
     <a class="ag-tab@(tab == "profile" ? " active" : "")" href="/Profile/Index" @(tab == "profile" ? "aria-current=page" : "")>
         <i class="fas fa-user-circle"></i>
         <span>Profile</span>

@@ -1,0 +1,156 @@
+@model GameDataCollection.ViewModels.GamesViewModel
+@{
+    ViewData["Title"] = "Points shop";
+    ViewData["Back"] = "/Games/Index";
+    Layout = "_GamesLayout";
+    string Utc(DateTime d) => DateTime.SpecifyKind(d, DateTimeKind.Utc).ToString("o");
+}
+@section Styles {
+    <style>
+        .items { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+        .item { display: flex; gap: 14px; align-items: center; padding: 14px; border-radius: 18px; background: var(--g-card); border: 1px solid var(--g-line); }
+        .item .ico { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; font-size: 24px; flex-shrink: 0; color: #fff; }
+        .item .ico.spins { background: linear-gradient(135deg, #a46bff, #ff5f9e); }
+        .item .ico.custom { background: linear-gradient(135deg, #2ee08a, #00a2c7); }
+        .item .info { flex: 1; min-width: 0; }
+        .item b { display: block; font-size: 16px; }
+        .item p { color: var(--g-muted); font-size: 13px; line-height: 1.35; margin-top: 2px; }
+        .item .stock { font-size: 12px; color: var(--g-gold); font-weight: 700; margin-top: 4px; }
+        .buy {
+            flex-shrink: 0; min-width: 92px; padding: 10px 12px; border-radius: 12px; font-weight: 800; font-size: 14px;
+            background: linear-gradient(180deg, var(--g-gold), var(--g-gold-2)); color: #3d2200; display: inline-flex; gap: 6px; align-items: center; justify-content: center;
+        }
+        .buy:disabled { opacity: .4; }
+        .buy.confirm { background: linear-gradient(180deg, #4cf0a2, #19b86b); color: #032d18; }
+        .orders .row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--g-line); }
+        .orders .row:first-child { border-top: 0; }
+        .orders .row div { flex: 1; min-width: 0; }
+        .orders .row b { display: block; font-size: 14px; font-weight: 600; }
+        .orders .row small { color: var(--g-muted); font-size: 12px; }
+        .badge { font-size: 11px; font-weight: 800; padding: 4px 9px; border-radius: 999px; text-transform: uppercase; letter-spacing: .04em; }
+        .badge.Pending { background: rgba(255,213,74,.16); color: var(--g-gold); }
+        .badge.Fulfilled { background: rgba(46,224,138,.16); color: var(--g-green); }
+        .badge.Refunded { background: rgba(255,255,255,.1); color: var(--g-muted); }
+        .empty { padding: 18px; text-align: center; color: var(--g-muted); font-size: 14px; }
+    </style>
+}
+
+@if (!Model.Settings.ShopEnabled)
+{
+    <div class="g-card empty" style="margin-top:16px">The shop is closed right now. Check back soon!</div>
+}
+else if (!Model.ShopItems.Any())
+{
+    <div class="g-card empty" style="margin-top:16px">Nothing in the shop yet. Check back soon!</div>
+}
+else
+{
+    <div class="items">
+        @foreach (var item in Model.ShopItems)
+        {
+            bool spins = item.Kind == ShopItemKinds.BonusSpins;
+            bool soldOut = item.Stock is <= 0;
+            <div class="item">
+                <span class="ico @(spins ? "spins" : "custom")"><i class="fas @(spins ? "fa-dharmachakra" : "fa-gift")"></i></span>
+                <div class="info">
+                    <b>@item.Title</b>
+                    @if (!string.IsNullOrWhiteSpace(item.Description))
+                    {
+                        <p>@item.Description</p>
+                    }
+                    else if (spins)
+                    {
+                        <p>@item.SpinCount bonus spin@(item.SpinCount == 1 ? "" : "s"), added right away</p>
+                    }
+                    else
+                    {
+                        <p>We'll send it to you after you buy it</p>
+                    }
+                    @if (item.Stock != null)
+                    {
+                        <div class="stock">@(soldOut ? "Sold out" : $"{item.Stock} left")</div>
+                    }
+                </div>
+                <button class="buy" type="button" data-id="@item.Id" data-cost="@item.Cost" data-title="@item.Title" @(soldOut ? "disabled data-soldout=1" : "")>
+                    <span class="g-coin" style="width:18px;height:18px;font-size:10px">P</span>@item.Cost.ToString("N0")
+                </button>
+            </div>
+        }
+    </div>
+}
+
+<div class="g-label">My orders</div>
+<div class="g-card orders" style="padding:0" id="orders">
+    @if (Model.Orders.Any())
+    {
+        foreach (var o in Model.Orders)
+        {
+            <div class="row">
+                <div>
+                    <b>@o.Title</b>
+                    <small class="local-time" data-utc="@Utc(o.CreatedAt)">@o.CreatedAt.ToString("MMM d, h:mm tt")</small> · <small>@o.Cost.ToString("N0") pts</small>
+                </div>
+                <span class="badge @o.Status">@(o.Status == ShopOrderStatus.Pending ? "On its way" : o.Status)</span>
+            </div>
+        }
+    }
+    else
+    {
+        <div class="empty">You haven't bought anything yet.</div>
+    }
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    "use strict";
+    var buttons = document.querySelectorAll(".buy");
+    var busy = false;
+
+    function sync() {
+        buttons.forEach(function (b) {
+            b.disabled = busy || !!b.dataset.soldout || Number(b.dataset.cost) > Games.balance;
+        });
+    }
+    document.addEventListener("games:balance", sync);
+
+    function original(b) { return b._label || (b._label = b.innerHTML); }
+    function reset(b) { b.classList.remove("confirm"); b.innerHTML = original(b); }
+
+    buttons.forEach(function (b) {
+        original(b);
+        b.addEventListener("click", function () {
+            if (busy) return;
+            // First tap asks to confirm, second tap buys
+            if (!b.classList.contains("confirm")) {
+                buttons.forEach(function (o) { if (o !== b) reset(o); });
+                b.classList.add("confirm");
+                b.textContent = "Confirm?";
+                clearTimeout(b._t);
+                b._t = setTimeout(function () { reset(b); }, 3500);
+                return;
+            }
+            clearTimeout(b._t);
+            busy = true; sync();
+            b.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            Games.post("/Games/ShopBuy", { itemId: Number(b.dataset.id) }).then(function (d) {
+                Games.setBalance(d.balance);
+                Games.confetti(40);
+                Games.toast(d.status === "Fulfilled" ? "✅ " + d.title + " added to your account!" : "🎁 Order placed! We'll send " + d.title + " soon.");
+                // Show it in My orders straight away
+                setTimeout(function () { location.reload(); }, 1600);
+            }).catch(function (err) {
+                busy = false; reset(b); sync();
+                Games.toast(err.message, true);
+            });
+        });
+    });
+
+    document.querySelectorAll(".local-time").forEach(function (el) {
+        var d = new Date(el.dataset.utc);
+        if (!isNaN(d)) el.textContent = d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    });
+    sync();
+})();
+</script>
+}
