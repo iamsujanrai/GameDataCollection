@@ -15,10 +15,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Aliya Gaming" />
+    <meta name="apple-mobile-web-app-title" content="Aliya Lounge" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/dist/img/AdminLTELogo.png" />
-    <title>Profile - Aliya Gaming</title>
+    <title>Profile - Aliya Lounge</title>
     <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
     <style>
         :root { --blue: #0084ff; --text: #050505; --muted: #65676b; --line: #e4e6eb; --bg: #f0f2f5; }
@@ -347,9 +347,9 @@
     if (share) share.addEventListener("click", function () {
         var link = share.dataset.link;
         var code = document.querySelector(".ref-code").textContent.trim();
-        var text = "Join me on Aliya Gaming! Sign up with my referral code " + code + ".";
+        var text = "Join me on Aliya Lounge! Sign up with my referral code " + code + ".";
         if (navigator.share) {
-            navigator.share({ title: "Aliya Gaming", text: text, url: link }).catch(function () { });
+            navigator.share({ title: "Aliya Lounge", text: text, url: link }).catch(function () { });
         } else {
             copyText(link).then(function () { toast("Invite link copied"); }, function () { toast("Couldn't copy the link"); });
         }

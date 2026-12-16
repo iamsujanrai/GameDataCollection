@@ -1,5 +1,5 @@
 @{
-    ViewData["Title"] = "Aliya Gaming Chat Room";
+    ViewData["Title"] = "Aliya Lounge Chat Room";
     Layout = null;          // Standalone, full-screen like the Messenger app
     string userId  = ViewBag.UserId;
     string adminId = ViewBag.AdminId;
@@ -12,10 +12,10 @@
     <meta name="theme-color" content="#ffffff" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="Aliya Gaming" />
+    <meta name="apple-mobile-web-app-title" content="Aliya Lounge" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/dist/img/AdminLTELogo.png" />
-    <title>Aliya Gaming Chat Room</title>
+    <title>Aliya Lounge Chat Room</title>
     <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
     <style>
         :root {
@@ -162,11 +162,11 @@
 <!-- Header -->
 <header class="chat-header">
     <div class="head-avatar">
-        <div class="avatar">AG</div>
+        <div class="avatar">AL</div>
         <span class="online-dot"></span>
     </div>
     <div class="head-info">
-        <h1>Aliya Gaming Chat Room</h1>
+        <h1>Aliya Lounge Chat Room</h1>
         <small>Typically replies within minutes</small>
     </div>
     <button class="head-btn" id="install-btn" title="Install app" aria-label="Install app"><i class="fas fa-download"></i></button>
@@ -249,7 +249,7 @@
         if (!mine) {
             const face = document.createElement("div");
             face.className = "face";
-            face.innerHTML = '<div class="avatar sm">AG</div>';
+            face.innerHTML = '<div class="avatar sm">AL</div>';
             row.appendChild(face);
         }
 
@@ -333,12 +333,12 @@
         }
     }
 
-    // Top of the chat: a loading line, then the Aliya Gaming intro once everything is loaded
+    // Top of the chat: a loading line, then the Aliya Lounge intro once everything is loaded
     topEl = document.createElement("div");
     topEl.className = "history-top";
     const intro = document.createElement("div");
     intro.className = "intro";
-    intro.innerHTML = '<div class="avatar">AG</div><h2>Aliya Gaming Chat Room</h2><p>Message us any time — we usually reply within minutes.</p>';
+    intro.innerHTML = '<div class="avatar">AL</div><h2>Aliya Lounge Chat Room</h2><p>Message us any time — we usually reply within minutes.</p>';
     intro.style.display = "none";
     messagesEl.append(topEl, intro);
 
@@ -585,6 +585,12 @@
 
     updateSendButton();
 })();
+</script>
+<script src="~/js/pull-refresh.js" asp-append-version="true"></script>
+<script>
+    // Pull down on the header, or on the messages when scrolled to the top, to reload the chat
+    PullRefresh.attach(document.querySelector(".chat-header"), { always: true });
+    PullRefresh.attach(document.getElementById("messages"));
 </script>
 <script src="~/js/chat-push.js" asp-append-version="true"></script>
 <script>ChatPush.mount(document.getElementById("chat-push-bar"));</script>

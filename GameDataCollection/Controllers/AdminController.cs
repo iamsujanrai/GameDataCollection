@@ -1,4 +1,5 @@
-﻿using GameDataCollection.DbContext;
+﻿using GameDataCollection.Auth;
+using GameDataCollection.DbContext;
 using GameDataCollection.Extension;
 using GameDataCollection.Models;
 using GameDataCollection.Services;
@@ -26,14 +27,16 @@ namespace GameDataCollection.Controllers
         private readonly IGameRecordService _gameRecordService;
         private readonly INotyfService _notyf;
         private readonly UserDbContext _db;
+        private readonly TokenService _tokens;
 
-        public AdminController(SignInManager<User> signInManager, UserManager<User> userManager, IGameRecordService gameRecordService, INotyfService notyf, UserDbContext db)
+        public AdminController(SignInManager<User> signInManager, UserManager<User> userManager, IGameRecordService gameRecordService, INotyfService notyf, UserDbContext db, TokenService tokens)
         {
             _signInManager = signInManager;
             _userManager = userManager;
             _gameRecordService = gameRecordService;
             _notyf = notyf;
             _db = db;
+            _tokens = tokens;
         }
         public IActionResult Index()
         {
@@ -208,6 +211,9 @@ namespace GameDataCollection.Controllers
             await _userManager.SetLockoutEndDateAsync(user, null);
             await _userManager.ResetAccessFailedCountAsync(user);
 
+            // Log the user out of every device that used the old password
+            await _tokens.RevokeAllAsync(user.Id);
+
             if (!string.IsNullOrEmpty(user.Email))
             {
                 var loginUrl = Url.Action("Login", "Login", null, Request.Scheme);
@@ -215,7 +221,7 @@ namespace GameDataCollection.Controllers
                 var body = EmailSender.PasswordResetByAdminTemplate(user.FullName, to, password, loginUrl);
 
                 // Send in the background so a slow mail server doesn't hold up the page
-                _ = Task.Run(() => EmailSender.EmailSend(to, "Your Aliyah Gaming password has been reset", body));
+                _ = Task.Run(() => EmailSender.EmailSend(to, "Your Aliya Lounge password has been reset", body));
             }
 
             // Shown once on the user list so the admin can pass it on if the email doesn't arrive
@@ -245,8 +251,9 @@ namespace GameDataCollection.Controllers
                 return back;
             }
 
-            // Making them inactive also changes the security stamp, which logs them out
             await AccountStatus.SetInactiveAsync(_userManager, user, inactive: !active);
+            if (!active)
+                await _tokens.RevokeAllAsync(user.Id);   // log them out everywhere
 
             _notyf.Success(active ? $"{user.FullName} is active again." : $"{user.FullName} is now inactive.");
             return back;
@@ -531,7 +538,9 @@ namespace GameDataCollection.Controllers
                 _notyf.Error("Password mismatch!!");
                 return View(vm);
             }
-            await _signInManager.SignInAsync(user, isPersistent: false);
+            // Log out other devices; keep this one logged in with fresh tokens
+            await _tokens.RevokeAllAsync(user.Id);
+            await _tokens.SignInAsync(HttpContext, user);
             _notyf.Success("Password changed successfully.");
             return View();
         }

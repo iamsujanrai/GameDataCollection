@@ -468,10 +468,10 @@ namespace GameDataCollection.Controllers
             _ = Task.Run(() =>
             {
                 foreach (var mail in mails)
-                    EmailSender.EmailSend(mail.To, "New message from Aliyah Gaming", mail.Body);
+                    EmailSender.EmailSend(mail.To, "New message from Aliya Lounge", mail.Body);
             });
 
-            _push.QueueToUsers(userIds, "New message from Aliyah Gaming", message ?? "📷 Photo", "/Chat/Index");
+            _push.QueueToUsers(userIds, "New message from Aliya Lounge", message ?? "📷 Photo", "/Chat/Index");
 
             TempData["Success"] = $"Message sent to {userIds.Count} user(s), and emailed to {mails.Count}.";
             return RedirectToAction(nameof(BulkMessage));

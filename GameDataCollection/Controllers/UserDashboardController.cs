@@ -1,4 +1,5 @@
 using AspNetCoreHero.ToastNotification.Abstractions;
+using GameDataCollection.Auth;
 using GameDataCollection.DbContext;
 using GameDataCollection.Models;
 using GameDataCollection.Services;
@@ -19,14 +20,16 @@ namespace GameDataCollection.Controllers
         private readonly UserDbContext _db;
         private readonly SignInManager<User> _signInManager;
         private readonly INotyfService _notyf;
+        private readonly TokenService _tokens;
 
-        public UserDashboardController(UserManager<User> userManager, ISpinService spinService, UserDbContext db, SignInManager<User> signInManager, INotyfService notyf)
+        public UserDashboardController(UserManager<User> userManager, ISpinService spinService, UserDbContext db, SignInManager<User> signInManager, INotyfService notyf, TokenService tokens)
         {
             _userManager = userManager;
             _spinService = spinService;
             _db = db;
             _signInManager = signInManager;
             _notyf = notyf;
+            _tokens = tokens;
         }
 
         public async Task<IActionResult> Index()
@@ -105,8 +108,9 @@ namespace GameDataCollection.Controllers
                 return View(vm);
             }
 
-            // Changing the password updates the security stamp; refresh the cookie so the user stays logged in
-            await _signInManager.RefreshSignInAsync(user);
+            // Log out other devices; keep this one logged in with fresh tokens
+            await _tokens.RevokeAllAsync(user.Id);
+            await _tokens.SignInAsync(HttpContext, user);
             _notyf.Success("Password changed successfully.");
             return RedirectToAction(nameof(ChangePassword));
         }

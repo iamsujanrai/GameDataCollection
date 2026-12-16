@@ -19,6 +19,8 @@ namespace GameDataCollection.DbContext
             //    .HasMaxLength(36);
             base.OnModelCreating(modelBuilder);
 
+            modelBuilder.Entity<RefreshToken>().HasIndex(t => t.TokenHash).IsUnique();
+
             modelBuilder.Entity<PointTransaction>().HasIndex(t => new { t.UserId, t.CreatedAt });
             modelBuilder.Entity<MiniGameRound>().HasIndex(r => new { r.UserId, r.Game, r.Status });
             modelBuilder.Entity<ShopOrder>().HasIndex(o => o.Status);
@@ -41,6 +43,7 @@ namespace GameDataCollection.DbContext
         public DbSet<UserSpinGrant> UserSpinGrants { get; set; }
         public DbSet<ChatMessage> ChatMessages { get; set; }
         public DbSet<UserPushSubscription> PushSubscriptions { get; set; }
+        public DbSet<RefreshToken> RefreshTokens { get; set; }
         public DbSet<PointBalance> PointBalances { get; set; }
         public DbSet<PointTransaction> PointTransactions { get; set; }
         public DbSet<MiniGameRound> MiniGameRounds { get; set; }

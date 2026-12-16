@@ -50,7 +50,7 @@ namespace GameDataCollection.Extension
                 string.IsNullOrEmpty(chatMessage.ImagePath) ? null : baseUrl + chatMessage.ImagePath,
                 baseUrl + "/Chat/Index");
 
-            Queue(receiver.Email, "New message from Aliyah Gaming", body);
+            Queue(receiver.Email, "New message from Aliya Lounge", body);
         }
 
         private static void Queue(string to, string subject, string body)

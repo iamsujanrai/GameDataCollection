@@ -1,4 +1,5 @@
 ﻿using AspNetCoreHero.ToastNotification.Abstractions;
+using GameDataCollection.Auth;
 using GameDataCollection.Extension;
 using GameDataCollection.Models;
 using GameDataCollection.Services;
@@ -19,14 +20,16 @@ namespace GameDataCollection.Controllers
         private readonly UserManager<User> _userManager;
         private readonly IGameRecordService _gameRecordService;
         private readonly INotyfService _notyf;
+        private readonly TokenService _tokens;
         private readonly IEmailVerificationService _emailVerification;
 
-        public LoginController(SignInManager<User> signInManager, UserManager<User> userManager, IGameRecordService gameRecordService, INotyfService notyf, IEmailVerificationService emailVerification)
+        public LoginController(SignInManager<User> signInManager, UserManager<User> userManager, IGameRecordService gameRecordService, INotyfService notyf, TokenService tokens, IEmailVerificationService emailVerification)
         {
             _signInManager = signInManager;
             _userManager = userManager;
             _gameRecordService = gameRecordService;
             _notyf = notyf;
+            _tokens = tokens;
             _emailVerification = emailVerification;
         }
         [Authorize(Roles = "Admin")]
@@ -80,12 +83,8 @@ namespace GameDataCollection.Controllers
                 return View(vm);
             }
 
-            var result = await _signInManager.PasswordSignInAsync(
-                vm.Username,
-                vm.Password,
-                isPersistent: true,
-                lockoutOnFailure: true
-            );
+            // Checks the password, lockout and confirmed email without setting the old Identity cookie
+            var result = await _signInManager.CheckPasswordSignInAsync(user, vm.Password, lockoutOnFailure: true);
             if (result.IsLockedOut)
             {
                 _notyf.Error("Account locked out.");
@@ -132,10 +131,12 @@ namespace GameDataCollection.Controllers
 
             if (await AccountStatus.IsInactiveAsync(_userManager, user))
             {
-                await _signInManager.SignOutAsync();   // PasswordSignInAsync already set the cookie
                 _notyf.Error(AccountStatus.InactiveMessage);
                 return View(vm);
             }
+
+            // Issue the JWT + refresh token cookies
+            await _tokens.SignInAsync(HttpContext, user);
 
             // 🔐 ROLE-BASED REDIRECT
             if (await _userManager.IsInRoleAsync(user, "Admin"))
@@ -148,7 +149,8 @@ namespace GameDataCollection.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
-            await _signInManager.SignOutAsync();
+            await _tokens.SignOutAsync(HttpContext);
+            await _signInManager.SignOutAsync(); // also clears any old Identity cookie
             return RedirectToAction("Login");
         }
 
@@ -184,7 +186,7 @@ namespace GameDataCollection.Controllers
                 var body = EmailSender.PasswordResetTemplate(user.FullName, resetUrl);
 
                 // Send in the background so the response time doesn't reveal whether the account exists
-                _ = Task.Run(() => EmailSender.EmailSend(to, "Reset your Aliyah Gaming password", body));
+                _ = Task.Run(() => EmailSender.EmailSend(to, "Reset your Aliya Lounge password", body));
             }
 
             // Same message whether or not the account exists, so this page can't be used to find registered emails
@@ -252,6 +254,9 @@ namespace GameDataCollection.Controllers
                 user.EmailConfirmed = true;
                 await _userManager.UpdateAsync(user);
             }
+
+            // Log out every device that was signed in with the old password
+            await _tokens.RevokeAllAsync(user!.Id);
 
             _notyf.Success("Your password has been reset. Please log in.");
             return RedirectToAction(nameof(Login));
@@ -323,10 +328,10 @@ namespace GameDataCollection.Controllers
             }
 
             // Verified: log them in and send the welcome email
-            await _signInManager.SignInAsync(user, isPersistent: true);
+            await _tokens.SignInAsync(HttpContext, user);
             var welcome = $"<p>{System.Net.WebUtility.HtmlEncode(EmailSender.RegisterTemplate(user.FullName))}</p>";
             var to = user.Email!;
-            _ = Task.Run(() => EmailSender.EmailSend(to, "Welcome to Aliya Gaming", welcome));
+            _ = Task.Run(() => EmailSender.EmailSend(to, "Welcome to Aliya Lounge", welcome));
 
             _notyf.Success($"Welcome, {user.FullName}!");
             return Redirect("/Chat/Index");
@@ -385,7 +390,9 @@ namespace GameDataCollection.Controllers
                 _notyf.Error("Password mismatch!!");
                 return View(vm);
             }
-            await _signInManager.SignInAsync(user, isPersistent: false);
+            // Log out other devices; keep this one logged in with fresh tokens
+            await _tokens.RevokeAllAsync(user.Id);
+            await _tokens.SignInAsync(HttpContext, user);
             _notyf.Success("Password changed successfully.");
             return View();
         }

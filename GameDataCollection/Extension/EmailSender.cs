@@ -75,7 +75,7 @@ namespace GameDataCollection.Extension
         //}
         public static string RegisterTemplate(string name)
         {
-            return $"Congratulations {name}, You have successfully registered on Aliyah’s Platform. You are now eligible for Monthly bonus and Many more. Terms and Conditions applied. Free free to text us on our Facebook page or Messenger if any confusion. Hope you have a wonderful here ❤️";
+            return $"Congratulations {name}, You have successfully registered on Aliya Lounge. You are now eligible for Monthly bonus and Many more. Terms and Conditions applied. Free free to text us on our Facebook page or Messenger if any confusion. Hope you have a wonderful here ❤️";
         }
         public static string AccountCreatedTemplate(string name, string email, string password, string? loginUrl)
         {
@@ -90,7 +90,7 @@ namespace GameDataCollection.Extension
         {
             var body = new StringBuilder();
             body.Append($"<p>Hi {WebUtility.HtmlEncode(name)},</p>");
-            body.Append("<p>You have a new message from Aliyah Gaming:</p>");
+            body.Append("<p>You have a new message from Aliya Lounge:</p>");
 
             if (!string.IsNullOrWhiteSpace(message))
             {
@@ -111,7 +111,7 @@ namespace GameDataCollection.Extension
         public static string PasswordResetByAdminTemplate(string name, string email, string password, string? loginUrl)
         {
             return $@"<p>Hi {WebUtility.HtmlEncode(name)},</p>
-<p>Your Aliyah Gaming password has been reset. Use these details to log in:</p>
+<p>Your Aliya Lounge password has been reset. Use these details to log in:</p>
 <p><strong>Username:</strong> {WebUtility.HtmlEncode(email)}<br/>
 <strong>Password:</strong> {WebUtility.HtmlEncode(password)}</p>
 <p><a href='{loginUrl}'>Log in here</a></p>
@@ -120,21 +120,21 @@ namespace GameDataCollection.Extension
         public static string PasswordResetTemplate(string name, string? resetUrl)
         {
             return $@"<p>Hi {WebUtility.HtmlEncode(name)},</p>
-<p>We received a request to reset your Aliyah Gaming password. Click the link below to choose a new password:</p>
+<p>We received a request to reset your Aliya Lounge password. Click the link below to choose a new password:</p>
 <p><a href='{WebUtility.HtmlEncode(resetUrl)}'>Reset my password</a></p>
 <p>This link expires in 24 hours. If you didn't ask to reset your password, you can ignore this email.</p>";
         }
         public static string VerifyCodeTemplate(string name, string code, string validFor)
         {
             return $@"<p>Hi {WebUtility.HtmlEncode(name)},</p>
-<p>Use this code to verify your email and finish signing up for Aliya Gaming:</p>
+<p>Use this code to verify your email and finish signing up for Aliya Lounge:</p>
 <p style='font-size:28px;font-weight:bold;letter-spacing:6px;margin:16px 0;'>{WebUtility.HtmlEncode(code)}</p>
 <p>The code expires in {validFor}. Don't share it with anyone — we will never ask you for it.</p>
 <p>If you didn't sign up, you can ignore this email.</p>";
         }
         public static string RegisterVerify(string name)
         {
-            return $"“{name}” have been successfully registered on Aliyah Gaming.";
+            return $"“{name}” have been successfully registered on Aliya Lounge.";
         }
     }
 }

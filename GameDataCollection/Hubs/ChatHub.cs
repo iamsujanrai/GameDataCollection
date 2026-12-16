@@ -114,7 +114,7 @@ namespace GameDataCollection.Hubs
             {
                 var receiver = await _db.Users.FindAsync(chatMessage.ReceiverId);
                 ChatMailer.QueueAdminMessageToUser(chatMessage, receiver, BaseUrl());
-                _push.QueueToUsers(new[] { chatMessage.ReceiverId }, "New message from Aliyah Gaming",
+                _push.QueueToUsers(new[] { chatMessage.ReceiverId }, "New message from Aliya Lounge",
                     string.IsNullOrWhiteSpace(chatMessage.Message) ? "📷 Photo" : chatMessage.Message, "/Chat/Index");
                 return;
             }
