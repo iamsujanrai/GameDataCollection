@@ -327,11 +327,8 @@ namespace GameDataCollection.Controllers
                 return RedirectToAction(nameof(Login));
             }
 
-            // Verified: log them in and send the welcome email
+            // Verified: log them in (no welcome email; the site only emails codes and password resets)
             await _tokens.SignInAsync(HttpContext, user);
-            var welcome = $"<p>{System.Net.WebUtility.HtmlEncode(EmailSender.RegisterTemplate(user.FullName))}</p>";
-            var to = user.Email!;
-            _ = Task.Run(() => EmailSender.EmailSend(to, "Welcome to Aliya Lounge", welcome));
 
             _notyf.Success($"Welcome, {user.FullName}!");
             return Redirect("/Chat/Index");

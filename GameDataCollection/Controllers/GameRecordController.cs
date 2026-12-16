@@ -122,7 +122,7 @@ namespace GameDataCollection.Controllers
                     await Referrals.SetReferredByAsync(_userManager, user, referrer);
                 await Referrals.GetOrCreateCodeAsync(_userManager, _context, user);
 
-                // Email the one-time code; the welcome email goes out after they verify
+                // Email the one-time code
                 await _emailVerification.SendCodeAsync(user);
                 return RedirectToAction("VerifyEmail", "Login", new { email = user.Email });
             }

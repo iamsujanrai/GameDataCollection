@@ -108,19 +108,6 @@ namespace GameDataCollection.Extension
         //    smtp.EnableSsl = false;
         //    smtp.Send(mail);
         //}
-        public static string RegisterTemplate(string name)
-        {
-            return $"Congratulations {name}, You have successfully registered on Aliya Lounge. You are now eligible for Monthly bonus and Many more. Terms and Conditions applied. Free free to text us on our Facebook page or Messenger if any confusion. Hope you have a wonderful here ❤️";
-        }
-        public static string AccountCreatedTemplate(string name, string email, string password, string? loginUrl)
-        {
-            return $@"<p>{WebUtility.HtmlEncode(RegisterTemplate(name))}</p>
-<p>We have created an account for you. Use these details to log in:</p>
-<p><strong>Username:</strong> {WebUtility.HtmlEncode(email)}<br/>
-<strong>Password:</strong> {WebUtility.HtmlEncode(password)}</p>
-<p><a href='{loginUrl}'>Log in here</a></p>
-<p>Please keep this password safe and do not share it with anyone. You can change it any time from <strong>Change Password</strong> after logging in.</p>";
-        }
         public static string PasswordResetByAdminTemplate(string name, string email, string password, string? loginUrl)
         {
             return $@"<p>Hi {WebUtility.HtmlEncode(name)},</p>
@@ -144,10 +131,6 @@ namespace GameDataCollection.Extension
 <p style='font-size:28px;font-weight:bold;letter-spacing:6px;margin:16px 0;'>{WebUtility.HtmlEncode(code)}</p>
 <p>The code expires in {validFor}. Don't share it with anyone — we will never ask you for it.</p>
 <p>If you didn't sign up, you can ignore this email.</p>";
-        }
-        public static string RegisterVerify(string name)
-        {
-            return $"“{name}” have been successfully registered on Aliya Lounge.";
         }
     }
 }
