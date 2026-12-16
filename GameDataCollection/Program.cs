@@ -27,8 +27,6 @@ builder.Services.AddDataProtection()
 builder.Services.AddControllersWithViews();
 builder.Services.AddDbContext<UserDbContext>(options =>
               options.UseLazyLoadingProxies().UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"), b => b.MigrationsAssembly("GameDataCollection").CommandTimeout(4000)), ServiceLifetime.Transient);
-builder.Services.Configure<SchedulerOptions>(
-    builder.Configuration.GetSection("Scheduler"));
 builder.Services.AddIdentity<User, IdentityRole>(options =>
 {
     options.SignIn.RequireConfirmedEmail = true;
@@ -43,7 +41,6 @@ builder.Services.Scan(scan =>
 builder.Services.AddScoped<IEmailSetupService, EmailSetupService>();
 builder.Services.AddScoped<IGameRecordService, GameRecordService>();
 
-builder.Services.AddHostedService<EmailScheduler>();
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<PushNotifier>();
 builder.Services.ConfigureApplicationCookie(options =>
@@ -114,7 +111,6 @@ builder.Services.AddNotyf(config => { config.DurationInSeconds = 5; config.IsDis
 
 //builder.Services.AddScoped<IEmailSetupService, EmailSetupService>();
 //builder.Services.AddScoped<IGameRecordService, GameRecordService>();
-//builder.Services.AddHostedService<EmailScheduler>();
 builder.Services.AddHttpClient();
 var app = builder.Build();
 
