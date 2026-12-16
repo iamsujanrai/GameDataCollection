@@ -27,27 +27,62 @@ namespace GameDataCollection.Extension
                 Port = 8889
             };
 
+            var what = $"to {Mask(emailTo)} | {HideCodes(subject)}";
             try
             {
-                smtp.Send(mail);
+                using (mail)
+                using (smtp)
+                    smtp.Send(mail);
+                Log("sent   " + what);
             }
             catch (SmtpFailedRecipientException ex)
             {
-                // Handle recipient errors (like throttling)
-                Console.WriteLine("SMTP Recipient Error: " + ex.Message);
-                // You could log this instead
+                // Recipient refused (bad address, throttling)
+                Log($"FAILED {what} | recipient {ex.StatusCode}: {ex.Message}");
             }
             catch (SmtpException ex)
             {
-                // General SMTP issues
-                Console.WriteLine("SMTP Error: " + ex.Message);
+                // The mail server refused the email or couldn't be reached
+                Log($"FAILED {what} | SMTP {ex.StatusCode}: {ex.Message} {ex.InnerException?.Message}");
             }
             catch (Exception ex)
             {
-                // Unexpected errors
-                Console.WriteLine("General Email Error: " + ex.Message);
+                Log($"FAILED {what} | {ex.GetType().Name}: {ex.Message}");
             }
         }
+
+        // One line per email in App_Data/logs/email.log, so a missing email can be traced: "sent" means the
+        // mail server accepted it (anything after that is up to the receiving side, e.g. spam filters).
+        // App_Data isn't served to the web and deploys skip it.
+        private static readonly object LogLock = new();
+
+        private static void Log(string line)
+        {
+            Console.WriteLine(line);
+            try
+            {
+                var dir = Path.Combine(AppContext.BaseDirectory, "App_Data", "logs");
+                Directory.CreateDirectory(dir);
+                var path = Path.Combine(dir, "email.log");
+                lock (LogLock)
+                {
+                    if (File.Exists(path) && new FileInfo(path).Length > 1_000_000)
+                        File.Move(path, path + ".old", overwrite: true);   // keep it small
+                    File.AppendAllText(path, $"{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss}Z {line}{Environment.NewLine}");
+                }
+            }
+            catch { /* logging must never break sending */ }
+        }
+
+        private static string Mask(string email)
+        {
+            var at = email.IndexOf('@');
+            return at < 0 ? "***" : email[..Math.Min(2, at)] + "***" + email[at..];
+        }
+
+        // Sign-up code emails have the code in the subject; don't write codes to the log
+        private static string HideCodes(string subject) =>
+            System.Text.RegularExpressions.Regex.Replace(subject ?? "", @"\d{4,}", "******");
         //public static void EmailSend(string emailTo,string subject, string body)
         //{
         //    System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
@@ -85,28 +120,6 @@ namespace GameDataCollection.Extension
 <strong>Password:</strong> {WebUtility.HtmlEncode(password)}</p>
 <p><a href='{loginUrl}'>Log in here</a></p>
 <p>Please keep this password safe and do not share it with anyone. You can change it any time from <strong>Change Password</strong> after logging in.</p>";
-        }
-        public static string AdminMessageTemplate(string name, string? message, string? imageUrl, string? chatUrl)
-        {
-            var body = new StringBuilder();
-            body.Append($"<p>Hi {WebUtility.HtmlEncode(name)},</p>");
-            body.Append("<p>You have a new message from Aliya Lounge:</p>");
-
-            if (!string.IsNullOrWhiteSpace(message))
-            {
-                body.Append("<blockquote style='margin:0 0 1em;padding:10px 15px;border-left:4px solid #007bff;background:#f6f8fa;'>");
-                body.Append(WebUtility.HtmlEncode(message).Replace("\n", "<br/>"));
-                body.Append("</blockquote>");
-            }
-
-            if (!string.IsNullOrWhiteSpace(imageUrl))
-                body.Append($"<p><a href='{WebUtility.HtmlEncode(imageUrl)}'>View the image</a></p>");
-
-            if (!string.IsNullOrWhiteSpace(chatUrl))
-                body.Append($"<p><a href='{WebUtility.HtmlEncode(chatUrl)}'>Reply in your messages</a></p>");
-
-            body.Append("<p>Please do not reply to this email — we will not see it. Use the messages page instead.</p>");
-            return body.ToString();
         }
         public static string PasswordResetByAdminTemplate(string name, string email, string password, string? loginUrl)
         {

@@ -260,7 +260,6 @@ namespace GameDataCollection.Controllers
             await _hub.Clients.User(adminId).SendAsync("NewMessageNotification");
 
             var sender = await _userManager.FindByIdAsync(userId);
-            ChatMailer.QueueUserMessageCopy(chatMessage, sender, $"{Request.Scheme}://{Request.Host}");
             _push.QueueUserMessageToAdmin(adminId, userId, sender?.FullName ?? sender?.Email, chatMessage.Message);
 
             return Json(payload);
@@ -452,28 +451,9 @@ namespace GameDataCollection.Controllers
                 await _hub.Clients.User(uid).SendAsync("NewMessageNotification");
             }
 
-            // Also email each recipient at their registered address
-            var recipients = await _userManager.Users
-                .Where(u => userIds.Contains(u.Id) && u.Email != null)
-                .Select(u => new { u.Email, u.FullName })
-                .ToListAsync();
-
-            var chatUrl = Url.Action("Index", "Chat", null, Request.Scheme);
-            var imageUrl = imagePath == null ? null : $"{Request.Scheme}://{Request.Host}{imagePath}";
-            var mails = recipients
-                .Select(r => (To: r.Email!, Body: EmailSender.AdminMessageTemplate(r.FullName ?? "there", message, imageUrl, chatUrl)))
-                .ToList();
-
-            // One background task sending in turn, so the mail server isn't hit all at once
-            _ = Task.Run(() =>
-            {
-                foreach (var mail in mails)
-                    EmailSender.EmailSend(mail.To, "New message from Aliya Lounge", mail.Body);
-            });
-
             _push.QueueToUsers(userIds, "New message from Aliya Lounge", message ?? "📷 Photo", "/Chat/Index");
 
-            TempData["Success"] = $"Message sent to {userIds.Count} user(s), and emailed to {mails.Count}.";
+            TempData["Success"] = $"Message sent to {userIds.Count} user(s).";
             return RedirectToAction(nameof(BulkMessage));
         }
 

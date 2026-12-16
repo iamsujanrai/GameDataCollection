@@ -53,7 +53,7 @@ namespace GameDataCollection.Hubs
             await Clients.User(senderId).SendAsync("ReceiveMessage", payload);
             await Clients.User(receiverId).SendAsync("NewMessageNotification");
 
-            await NotifyByEmail(chatMessage);
+            await NotifyAsync(chatMessage);
         }
 
         public async Task SendImageMessage(string receiverId, string imagePath)
@@ -88,7 +88,7 @@ namespace GameDataCollection.Hubs
             await Clients.User(senderId).SendAsync("ReceiveMessage", payload);
             await Clients.User(receiverId).SendAsync("NewMessageNotification");
 
-            await NotifyByEmail(chatMessage);
+            await NotifyAsync(chatMessage);
         }
 
         public async Task MarkRead(string senderId)
@@ -106,29 +106,21 @@ namespace GameDataCollection.Hubs
             }
         }
 
-        // A message from the admin goes to the user's registered email and phone;
-        // a message from a user is copied to the notification address.
-        private async Task NotifyByEmail(ChatMessage chatMessage)
+        // Push notification for the other side. No emails: one per chat message used up the mail
+        // account's sending limit, which then blocked sign-up codes and password resets.
+        private async Task NotifyAsync(ChatMessage chatMessage)
         {
             if (Context.User!.IsInRole("Admin"))
             {
-                var receiver = await _db.Users.FindAsync(chatMessage.ReceiverId);
-                ChatMailer.QueueAdminMessageToUser(chatMessage, receiver, BaseUrl());
                 _push.QueueToUsers(new[] { chatMessage.ReceiverId }, "New message from Aliya Lounge",
                     string.IsNullOrWhiteSpace(chatMessage.Message) ? "📷 Photo" : chatMessage.Message, "/Chat/Index");
                 return;
             }
 
             var sender = await _db.Users.FindAsync(chatMessage.SenderId);
-            ChatMailer.QueueUserMessageCopy(chatMessage, sender, BaseUrl());
             _push.QueueUserMessageToAdmin(chatMessage.ReceiverId, chatMessage.SenderId,
                 sender?.FullName ?? sender?.Email, chatMessage.Message);
         }
 
-        private string BaseUrl()
-        {
-            var request = Context.GetHttpContext()?.Request;
-            return request != null ? $"{request.Scheme}://{request.Host}" : string.Empty;
-        }
     }
 }
