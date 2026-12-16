@@ -63,6 +63,9 @@
         .item .chev { color: #bcc0c4; font-size: 13px; }
         a.item:active, button.item:active { background: #f2f3f5; }
         .danger b { color: #e41e3f; }
+        .verify-form { margin: 0; }
+        .verify-btn { flex-shrink: 0; background: #0084ff; color: #fff; font-size: 14px; font-weight: 700; padding: 7px 16px; border-radius: 18px; }
+        .verify-btn:active { background: #0066cc; }
 
         /* ── Spins ── */
         .spins { display: flex; align-items: center; gap: 14px; padding: 16px; }
@@ -170,6 +173,19 @@
     <div class="label">Account</div>
     <div class="card">
         <div class="item"><span class="ico" style="background:#0084ff"><i class="fas fa-envelope"></i></span><span class="txt"><b>Email</b></span><span class="val">@(Model.Email ?? "—")</span></div>
+        @if (Model.EmailVerified)
+        {
+            <div class="item"><span class="ico" style="background:#31a24c"><i class="fas fa-check"></i></span><span class="txt"><b>Email verified</b></span></div>
+        }
+        else if (!string.IsNullOrEmpty(Model.Email))
+        {
+            <form method="post" action="/Account/SendVerifyCode" class="item verify-form">
+                @Html.AntiForgeryToken()
+                <span class="ico" style="background:#8a8d91"><i class="fas fa-shield-alt"></i></span>
+                <span class="txt"><b>Email not verified</b><small>Optional · we'll email you a code</small></span>
+                <button type="submit" class="verify-btn">Verify</button>
+            </form>
+        }
         @if (Model.AccountCreatedAt.HasValue)
         {
             <div class="item"><span class="ico" style="background:#31a24c"><i class="fas fa-calendar-check"></i></span><span class="txt"><b>Account created</b></span><span class="val local-date" data-utc="@Utc(Model.AccountCreatedAt.Value)">@Model.AccountCreatedAt.Value.ToString("MMM d, yyyy")</span></div>

@@ -20,6 +20,8 @@ namespace GameDataCollection.ViewModels
         public string UserId { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string? Email { get; set; }
+        /// <summary>The user entered the code we emailed them (verifying is optional).</summary>
+        public bool Verified { get; set; }
         public string? LastMessage { get; set; }
         public bool LastIsImage { get; set; }
         public bool LastFromAdmin { get; set; }
@@ -32,5 +34,7 @@ namespace GameDataCollection.ViewModels
         public string UserId { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string? Email { get; set; }
+        /// <summary>The user entered the code we emailed them (verifying is optional).</summary>
+        public bool Verified { get; set; }
     }
 }

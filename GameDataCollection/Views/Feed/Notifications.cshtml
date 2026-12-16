@@ -1,0 +1,90 @@
+@model List<GameDataCollection.Services.NotificationService.Item>
+@{
+    ViewData["Title"] = "Notifications";
+    ViewData["Tab"] = "notifications";
+    Layout = null;          // Standalone, full-screen like the Messenger app
+    string Utc(DateTime d) => DateTime.SpecifyKind(d, DateTimeKind.Utc).ToString("o");
+
+    (string Icon, string Color) Look(string kind) => kind switch
+    {
+        Notification.KindReferral => ("fa-user-friends", "linear-gradient(135deg,#f02849,#ff7a45)"),
+        Notification.KindOffer => ("fa-gift", "linear-gradient(135deg,#31a24c,#0b8f6a)"),
+        Notification.KindSpin => ("fa-dharmachakra", "linear-gradient(135deg,#ffb300,#ff7a00)"),
+        _ => ("fa-bullhorn", "linear-gradient(135deg,#0084ff,#a033ff)")
+    };
+    var newOnes = Model.Where(i => i.IsNew).ToList();
+    var earlier = Model.Where(i => !i.IsNew).ToList();
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Aliya Lounge" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/dist/img/AdminLTELogo.png" />
+    <title>Notifications - Aliya Lounge</title>
+    <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
+    <link rel="stylesheet" href="~/css/feed.css" asp-append-version="true" />
+</head>
+<body>
+<header class="feed-head">
+    <h1>Notifications</h1>
+</header>
+
+<main class="feed-scroll" id="feed-scroll">
+    <div class="wrap">
+        @if (!Model.Any())
+        {
+            <div class="empty">
+                <i class="fas fa-bell"></i>
+                <b>No notifications yet</b>
+                <span>You'll hear about new offers and bonus spins here, and when a friend joins with your referral code.</span>
+            </div>
+        }
+
+        @foreach (var group in new[] { ("New", newOnes), ("Earlier", earlier) })
+        {
+            if (group.Item2.Count == 0) { continue; }
+            <div class="label">@group.Item1</div>
+            <div class="card">
+                @foreach (var item in group.Item2)
+                {
+                    var n = item.Notification;
+                    var look = Look(n.Kind);
+                    <a class="notif@(item.IsNew ? " unread" : "")" href="@(string.IsNullOrEmpty(n.Url) ? "#" : n.Url)">
+                        <span class="ico" style="background:@look.Color"><i class="fas @look.Icon"></i></span>
+                        <span class="txt">
+                            <b>@n.Title</b>
+                            @if (!string.IsNullOrEmpty(n.Body))
+                            {
+                                <span class="sub">@n.Body</span>
+                            }
+                            <small class="ago" data-utc="@Utc(n.CreatedAt)"></small>
+                        </span>
+                        @if (item.IsNew)
+                        {
+                            <span class="dot" aria-label="New"></span>
+                        }
+                    </a>
+                }
+            </div>
+        }
+        <div class="bottom-gap"></div>
+    </div>
+    <div class="ag-tabbar-space"></div>
+</main>
+
+<partial name="_UserTabBar" />
+
+<script src="~/js/pull-refresh.js" asp-append-version="true"></script>
+<script src="~/js/feed.js" asp-append-version="true"></script>
+<script>
+    Feed.initNotifications();
+    PullRefresh.attach(document.querySelector(".feed-head"), { always: true });
+    PullRefresh.attach(document.getElementById("feed-scroll"));
+</script>
+</body>
+</html>

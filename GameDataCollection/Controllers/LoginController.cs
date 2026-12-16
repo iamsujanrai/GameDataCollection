@@ -91,29 +91,10 @@ namespace GameDataCollection.Controllers
                 return View(vm);
             }
 
+            // (An unverified email doesn't block login: verifying is optional)
             if (result.IsNotAllowed)
             {
-                // Signed up but never entered the emailed code: check the password, then send a code
-                if (!user.EmailConfirmed && !string.IsNullOrEmpty(user.Email))
-                {
-                    if (await _userManager.IsLockedOutAsync(user))
-                    {
-                        _notyf.Error("Account locked out.");
-                        return View(vm);
-                    }
-                    if (!await _userManager.CheckPasswordAsync(user, vm.Password))
-                    {
-                        await _userManager.AccessFailedAsync(user);
-                        _notyf.Error("Invalid username or password.");
-                        return View(vm);
-                    }
-                    await _userManager.ResetAccessFailedCountAsync(user);
-                    await _emailVerification.SendCodeAsync(user);   // skipped if one was sent under a minute ago
-                    _notyf.Information("Please verify your email first. We've sent you a code.");
-                    return RedirectToAction(nameof(VerifyEmail), new { email = user.Email });
-                }
-
-                _notyf.Error("Login not allowed (email not confirmed or disabled).");
+                _notyf.Error("Login not allowed.");
                 return View(vm);
             }
 
@@ -262,24 +243,48 @@ namespace GameDataCollection.Controllers
             return RedirectToAction(nameof(Login));
         }
 
-        // ---- Email verification (OTP) after sign-up ----
+        // ---- Email verification (optional) ----
+        // Users are logged in right after sign-up. Verifying the email is their choice:
+        // Profile → "Verify email" sends a 6-digit code, which they enter on /Account/VerifyEmail.
+        // Admins see who is verified beside the name in the chat.
 
-        private async Task<User?> FindUnverifiedAsync(string? email)
+        private const string ProfileUrl = "/Profile/Index";
+
+        /// <summary>The logged-in user, if their email isn't verified yet.</summary>
+        private async Task<User?> CurrentUnverifiedAsync()
         {
-            if (string.IsNullOrWhiteSpace(email)) return null;
-            var normalized = _userManager.NormalizeEmail(email.Trim());
-            var user = await _userManager.Users.FirstOrDefaultAsync(u => u.NormalizedEmail == normalized);
-            return user is { EmailConfirmed: false } ? user : null;
+            var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var user = id == null ? null : await _userManager.FindByIdAsync(id);
+            return user is { EmailConfirmed: false } && !string.IsNullOrEmpty(user.Email) ? user : null;
         }
 
-        [AllowAnonymous]
+        [Authorize]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Route("SendVerifyCode")]
+        public async Task<IActionResult> SendVerifyCode()
+        {
+            var user = await CurrentUnverifiedAsync();
+            if (user == null)
+            {
+                _notyf.Information("Your email is already verified.");
+                return Redirect(ProfileUrl);
+            }
+
+            // Skipped if a code was sent under a minute ago; the page then shows the countdown
+            if (await _emailVerification.SendCodeAsync(user) == 0)
+                _notyf.Success("We've sent a code to your email.");
+            return RedirectToAction(nameof(VerifyEmail));
+        }
+
+        [Authorize]
         [HttpGet]
         [Route("VerifyEmail")]
-        public async Task<IActionResult> VerifyEmail(string? email)
+        public async Task<IActionResult> VerifyEmail()
         {
-            var user = await FindUnverifiedAsync(email);
+            var user = await CurrentUnverifiedAsync();
             if (user == null)
-                return RedirectToAction(nameof(Login));   // unknown, or already verified
+                return Redirect(ProfileUrl);   // already verified
 
             return View(new VerifyEmailViewModel
             {
@@ -288,19 +293,21 @@ namespace GameDataCollection.Controllers
             });
         }
 
-        [AllowAnonymous]
+        [Authorize]
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Route("VerifyEmail")]
         public async Task<IActionResult> VerifyEmail(VerifyEmailViewModel vm)
         {
-            var user = await FindUnverifiedAsync(vm.Email);
+            var user = await CurrentUnverifiedAsync();
             if (user == null)
             {
-                _notyf.Information("Your email is already verified. Please log in.");
-                return RedirectToAction(nameof(Login));
+                _notyf.Information("Your email is already verified.");
+                return Redirect(ProfileUrl);
             }
 
+            vm.Email = user.Email!;
+            ModelState.Remove(nameof(vm.Email));
             vm.ResendInSeconds = await _emailVerification.SecondsUntilResendAsync(user);
             if (!ModelState.IsValid)
                 return View(vm);
@@ -318,38 +325,29 @@ namespace GameDataCollection.Controllers
                         : "That code isn't right or has expired.");
                     return View(vm);
                 case OtpCheck.AlreadyVerified:
-                    return RedirectToAction(nameof(Login));
+                    return Redirect(ProfileUrl);
             }
 
-            if (await AccountStatus.IsInactiveAsync(_userManager, user))
-            {
-                _notyf.Error(AccountStatus.InactiveMessage);
-                return RedirectToAction(nameof(Login));
-            }
-
-            // Verified: log them in (no welcome email; the site only emails codes and password resets)
-            await _tokens.SignInAsync(HttpContext, user);
-
-            _notyf.Success($"Welcome, {user.FullName}!");
-            return Redirect("/Chat/Index");
+            _notyf.Success("Your email is verified.");
+            return Redirect(ProfileUrl);
         }
 
-        [AllowAnonymous]
+        [Authorize]
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Route("ResendCode")]
-        public async Task<IActionResult> ResendCode(string? email)
+        public async Task<IActionResult> ResendCode()
         {
-            var user = await FindUnverifiedAsync(email);
+            var user = await CurrentUnverifiedAsync();
             if (user == null)
-                return RedirectToAction(nameof(Login));
+                return Redirect(ProfileUrl);
 
             var wait = await _emailVerification.SendCodeAsync(user);
             if (wait > 0)
                 _notyf.Warning($"Please wait {wait} seconds before asking for another code.");
             else
                 _notyf.Success("We've sent you a new code.");
-            return RedirectToAction(nameof(VerifyEmail), new { email = user.Email });
+            return RedirectToAction(nameof(VerifyEmail));
         }
 
         [AllowAnonymous]

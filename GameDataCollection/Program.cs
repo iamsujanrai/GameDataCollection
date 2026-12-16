@@ -29,7 +29,17 @@ builder.Services.AddDbContext<UserDbContext>(options =>
               options.UseLazyLoadingProxies().UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"), b => b.MigrationsAssembly("GameDataCollection").CommandTimeout(4000)), ServiceLifetime.Transient);
 builder.Services.AddIdentity<User, IdentityRole>(options =>
 {
-    options.SignIn.RequireConfirmedEmail = true;
+    // Verifying the email is optional: users can log in right after signing up
+    // and verify later from their profile. Admins see who is verified in the chat.
+    options.SignIn.RequireConfirmedEmail = false;
+
+    // No password rules: any password the user likes (just not empty)
+    options.Password.RequiredLength = 1;
+    options.Password.RequiredUniqueChars = 1;
+    options.Password.RequireDigit = false;
+    options.Password.RequireLowercase = false;
+    options.Password.RequireUppercase = false;
+    options.Password.RequireNonAlphanumeric = false;
 }).AddEntityFrameworkStores<UserDbContext>()
   .AddDefaultTokenProviders();
 
@@ -43,6 +53,7 @@ builder.Services.AddScoped<IGameRecordService, GameRecordService>();
 
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<PushNotifier>();
+builder.Services.AddScoped<NotificationService>();
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Account/Login";

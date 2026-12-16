@@ -25,6 +25,10 @@ namespace GameDataCollection.DbContext
             modelBuilder.Entity<MiniGameRound>().HasIndex(r => new { r.UserId, r.Game, r.Status });
             modelBuilder.Entity<ShopOrder>().HasIndex(o => o.Status);
 
+            modelBuilder.Entity<Post>().HasIndex(p => new { p.IsPinned, p.CreatedAt });
+            modelBuilder.Entity<Notification>().HasIndex(n => new { n.UserId, n.CreatedAt });
+            modelBuilder.Entity<Notification>().HasIndex(n => n.PostId);
+
             foreach (var foreignKey in modelBuilder.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
             {
                 foreignKey.DeleteBehavior = DeleteBehavior.Restrict;
@@ -50,5 +54,7 @@ namespace GameDataCollection.DbContext
         public DbSet<MiniGameSettings> MiniGameSettings { get; set; }
         public DbSet<ShopItem> ShopItems { get; set; }
         public DbSet<ShopOrder> ShopOrders { get; set; }
+        public DbSet<Post> Posts { get; set; }
+        public DbSet<Notification> Notifications { get; set; }
     }
 }

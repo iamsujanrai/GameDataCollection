@@ -35,9 +35,20 @@ namespace GameDataCollection.Services
             var ids = userIds.Distinct().ToList();
             if (ids.Count == 0) return;
 
+            Queue(db => db.PushSubscriptions.Where(s => ids.Contains(s.UserId)), title, body, url);
+        }
+
+        /// <summary>Notify every device of every user (not admins), in the background. Used for new offers and posts.</summary>
+        public void QueueToAllUsers(string title, string body, string url) =>
+            Queue(db => db.PushSubscriptions.Where(s =>
+                db.UserRoles.Any(ur => ur.UserId == s.UserId
+                    && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == Roles.User))), title, body, url);
+
+        private void Queue(Func<UserDbContext, IQueryable<UserPushSubscription>> who, string title, string body, string url)
+        {
             _ = Task.Run(async () =>
             {
-                try { await SendAsync(ids, title, body, url); }
+                try { await SendAsync(who, title, body, url); }
                 catch (Exception ex) { _log.LogWarning(ex, "Push notification batch failed"); }
             });
         }
@@ -51,12 +62,12 @@ namespace GameDataCollection.Services
             QueueToUsers(new[] { adminId }, title, body, "/Chat/AdminChat?userId=" + Uri.EscapeDataString(senderId));
         }
 
-        private async Task SendAsync(List<string> userIds, string title, string body, string url)
+        private async Task SendAsync(Func<UserDbContext, IQueryable<UserPushSubscription>> who, string title, string body, string url)
         {
             using var scope = _scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<UserDbContext>();
 
-            var subs = await db.PushSubscriptions.Where(s => userIds.Contains(s.UserId)).ToListAsync();
+            var subs = await who(db).ToListAsync();
             if (subs.Count == 0) return;
 
             var payload = JsonSerializer.Serialize(new { title, body, url });

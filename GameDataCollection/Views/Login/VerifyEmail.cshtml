@@ -28,9 +28,9 @@
 </head>
 <body>
     <div class="brand">
-        <a class="logo" href="/Account/Login" aria-label="Aliya Lounge">AL</a>
+        <a class="logo" href="/Profile/Index" aria-label="Aliya Lounge">AL</a>
         <h1>Verify your email</h1>
-        <p>We sent a 6-digit code to <b>@Mask(Model.Email)</b>. Enter it below to finish signing up.</p>
+        <p>We sent a 6-digit code to <b>@Mask(Model.Email)</b>. Enter it below to verify your email.</p>
     </div>
 
     <div class="card">
@@ -52,12 +52,11 @@
         <div class="hint">
             Didn't get it? Check your spam folder, or
             <form asp-action="ResendCode" method="post" style="display:inline">
-                <input type="hidden" name="email" value="@Model.Email" />
                 <button type="submit" class="resend" id="resend-btn" data-wait="@Model.ResendInSeconds">send a new code</button>
             </form>
         </div>
         <div class="divider"></div>
-        <a class="link" href="/Account/Login">Back to log in</a>
+        <a class="link" href="/Profile/Index">Not now</a>
     </div>
 
     <div class="foot">&copy; @DateTime.UtcNow.Year Aliya Lounge</div>

@@ -1,6 +1,6 @@
 @*
     Messenger-style bottom tab bar for the user's full-screen pages.
-    Set ViewData["Tab"] to "chats", "spin", "games" or "profile" before rendering.
+    Set ViewData["Tab"] to "home", "chats", "spin", "games", "notifications" or "profile" before rendering.
     Set ViewData["TabTheme"] = "dark" on dark pages.
 *@
 @{
@@ -27,6 +27,7 @@
     }
     .ag-tabbar.dark .ag-tab { color: rgba(255,255,255,.55); }
     .ag-tab i { font-size: 21px; position: relative; }
+    .ag-tab > span { max-width: 100%; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .ag-tab.active, .ag-tab:hover { color: #0084ff; text-decoration: none; }
     .ag-tabbar.dark .ag-tab.active, .ag-tabbar.dark .ag-tab:hover { color: #ffd700; }
     .ag-tab-badge {
@@ -40,6 +41,10 @@
     .ag-tabbar-space { height: calc(56px + env(safe-area-inset-bottom, 0px)); flex-shrink: 0; }
 </style>
 <nav class="ag-tabbar@(dark ? " dark" : "")" id="ag-tabbar" aria-label="Main">
+    <a class="ag-tab@(tab == "home" ? " active" : "")" href="/Feed" @(tab == "home" ? "aria-current=page" : "")>
+        <i class="fas fa-home"></i>
+        <span>Home</span>
+    </a>
     <a class="ag-tab@(tab == "chats" ? " active" : "")" href="/Chat/Index" @(tab == "chats" ? "aria-current=page" : "")>
         <i class="fas fa-comment-dots"><span class="ag-tab-badge" id="ag-tab-badge" style="display:none;"></span></i>
         <span>Chats</span>
@@ -55,38 +60,59 @@
             <span>Games</span>
         </a>
     }
+    <a class="ag-tab@(tab == "notifications" ? " active" : "")" href="/Notifications" @(tab == "notifications" ? "aria-current=page" : "")>
+        <i class="fas fa-bell"><span class="ag-tab-badge" id="ag-notif-badge" style="display:none;"></span></i>
+        <span>Notifications</span>
+    </a>
     <a class="ag-tab@(tab == "profile" ? " active" : "")" href="/Profile/Index" @(tab == "profile" ? "aria-current=page" : "")>
         <i class="fas fa-user-circle"></i>
         <span>Profile</span>
     </a>
 </nav>
+<script>
+    // Unread count on a tab's badge (the Notifications page itself has just marked everything seen)
+    window.AgTabBadge = function (url, id) {
+        fetch(url, { credentials: "same-origin", cache: "no-store" })
+            .then(function (r) { return r.ok ? r.json() : 0; })
+            .then(function (n) {
+                var b = document.getElementById(id);
+                if (!b) return;
+                b.textContent = n > 99 ? "99+" : n;
+                b.style.display = n > 0 ? "" : "none";
+            })
+            .catch(function () { });
+    };
+    window.AgNotifBadge = function () {
+        @if (tab != "notifications")
+        {
+            <text>AgTabBadge("/Notifications/UnreadCount", "ag-notif-badge");</text>
+        }
+    };
+    AgNotifBadge();
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") AgNotifBadge(); });
+</script>
 @if (tab != "chats")
 {
     <script src="~/js/message-sound.js" asp-append-version="true"></script>
     <script>
         (function () {
             // Unread messages from the chat room, shown on the Chats tab
-            function refreshBadge() {
-                fetch("/Chat/UnreadCount", { credentials: "same-origin", cache: "no-store" })
-                    .then(function (r) { return r.ok ? r.json() : 0; })
-                    .then(function (n) {
-                        var b = document.getElementById("ag-tab-badge");
-                        if (!b) return;
-                        b.textContent = n > 99 ? "99+" : n;
-                        b.style.display = n > 0 ? "" : "none";
-                    })
-                    .catch(function () { });
-            }
+            function refreshBadge() { AgTabBadge("/Chat/UnreadCount", "ag-tab-badge"); }
             refreshBadge();
 
-            // A new message while on another tab: chime and bump the badge straight away
+            // A new message while on another tab: chime and bump the badge straight away.
+            // A new notification (offer, post, referral): bump the bell and tell the page ("ag:notification").
             function listen() {
                 var conn = new signalR.HubConnectionBuilder().withUrl("/chatHub").withAutomaticReconnect().build();
                 conn.on("NewMessageNotification", function () {
                     if (window.MessageSound) MessageSound.play();
                     refreshBadge();
                 });
-                conn.onreconnected(refreshBadge);
+                conn.on("NotificationAdded", function () {
+                    AgNotifBadge();
+                    document.dispatchEvent(new CustomEvent("ag:notification"));
+                });
+                conn.onreconnected(function () { refreshBadge(); AgNotifBadge(); });
                 conn.start().catch(function () { });
             }
             window.addEventListener("load", function () {

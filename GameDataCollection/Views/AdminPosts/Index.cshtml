@@ -1,0 +1,80 @@
+@model List<GameDataCollection.Models.Post>
+@{
+    ViewData["Title"] = "Posts & Offers";
+    string Utc(DateTime d) => DateTime.SpecifyKind(d, DateTimeKind.Utc).ToString("o");
+}
+
+<div class="card card-primary card-outline">
+    <div class="card-header d-flex flex-wrap align-items-center" style="gap:8px;">
+        <h3 class="card-title mr-auto"><i class="fas fa-home mr-2"></i>Home Feed: posts &amp; offers</h3>
+        <a asp-action="Create" asp-route-kind="Post" class="btn btn-sm btn-primary"><i class="fas fa-pen mr-1"></i> New Post</a>
+        <a asp-action="Create" asp-route-kind="Offer" class="btn btn-sm btn-success"><i class="fas fa-gift mr-1"></i> New Offer</a>
+    </div>
+    <div class="card-body p-0">
+        <p class="text-muted small px-3 pt-3 mb-2">
+            Everything here shows on the users' <b>Home</b> tab, newest first, pinned posts on top.
+            When you post, you can also put it in everyone's <b>Notifications</b> tab and send a phone notification.
+        </p>
+        <ul class="list-group list-group-flush">
+            @foreach (var p in Model)
+            {
+                <li class="list-group-item d-flex align-items-start" style="gap:12px;">
+                    @if (!string.IsNullOrEmpty(p.ImagePath))
+                    {
+                        <a href="@p.ImagePath" target="_blank" rel="noopener" class="flex-shrink-0">
+                            <img src="@p.ImagePath" alt="" class="rounded border" style="width:72px;height:72px;object-fit:cover;" />
+                        </a>
+                    }
+                    else
+                    {
+                        <div class="flex-shrink-0 rounded d-flex align-items-center justify-content-center text-white"
+                             style="width:72px;height:72px;background:@(p.IsOffer ? "linear-gradient(135deg,#31a24c,#0b8f6a)" : "linear-gradient(135deg,#0084ff,#a033ff)");font-size:26px;">
+                            <i class="fas @(p.IsOffer ? "fa-gift" : "fa-bullhorn")"></i>
+                        </div>
+                    }
+                    <div class="flex-grow-1" style="min-width:0;">
+                        <div class="mb-1">
+                            @if (p.IsOffer) { <span class="badge badge-success">Offer</span> } else { <span class="badge badge-primary">Post</span> }
+                            @if (p.IsPinned) { <span class="badge badge-warning"><i class="fas fa-thumbtack"></i> Pinned</span> }
+                            <small class="text-muted ml-1 local-time" data-utc="@Utc(p.CreatedAt)">@p.CreatedAt.ToString("MMM d, yyyy HH:mm") UTC</small>
+                            @if (p.UpdatedAt.HasValue) { <small class="text-muted">· edited</small> }
+                        </div>
+                        @if (!string.IsNullOrEmpty(p.Title))
+                        {
+                            <div class="font-weight-bold">@p.Title</div>
+                        }
+                        @if (!string.IsNullOrEmpty(p.Body))
+                        {
+                            <div class="text-muted small" style="white-space:pre-wrap;max-height:4.6em;overflow:hidden;">@p.Body</div>
+                        }
+                        <div class="mt-2">
+                            <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-xs btn-warning"><i class="fas fa-edit"></i> Edit</a>
+                            <form asp-action="TogglePin" asp-route-id="@p.Id" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-xs btn-outline-secondary"><i class="fas fa-thumbtack"></i> @(p.IsPinned ? "Unpin" : "Pin")</button>
+                            </form>
+                            <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline"
+                                  onsubmit="return confirm('Delete this post? It disappears from the Home tab and from Notifications.');">
+                                <button type="submit" class="btn btn-xs btn-danger"><i class="fas fa-trash"></i> Delete</button>
+                            </form>
+                        </div>
+                    </div>
+                </li>
+            }
+            @if (!Model.Any())
+            {
+                <li class="list-group-item text-center text-muted py-5">
+                    No posts yet. Write a <a asp-action="Create" asp-route-kind="Post">post</a> or an <a asp-action="Create" asp-route-kind="Offer">offer</a>.
+                </li>
+            }
+        </ul>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll(".local-time").forEach(function (el) {
+            var d = new Date(el.dataset.utc);
+            if (!isNaN(d)) el.textContent = d.toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+        });
+    </script>
+}

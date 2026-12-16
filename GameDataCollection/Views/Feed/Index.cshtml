@@ -1,0 +1,89 @@
+@model List<GameDataCollection.Models.Post>
+@{
+    ViewData["Title"] = "Home";
+    ViewData["Tab"] = "home";
+    Layout = null;          // Standalone, full-screen like the Messenger app
+    string Utc(DateTime d) => DateTime.SpecifyKind(d, DateTimeKind.Utc).ToString("o");
+    var hasMore = ViewBag.HasMore as bool? ?? false;
+    var lastUnpinned = Model.LastOrDefault(p => !p.IsPinned);
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Aliya Lounge" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/dist/img/AdminLTELogo.png" />
+    <title>Home - Aliya Lounge</title>
+    <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
+    <link rel="stylesheet" href="~/css/feed.css" asp-append-version="true" />
+</head>
+<body>
+<header class="feed-head">
+    <div class="logo">AL</div>
+    <h1>Home</h1>
+    <a class="head-btn" href="/Notifications" aria-label="Notifications"><i class="fas fa-bell"></i></a>
+</header>
+
+<main class="feed-scroll" id="feed-scroll">
+    <button class="new-pill" id="new-pill" type="button" hidden><i class="fas fa-arrow-up"></i> New posts</button>
+
+    <div class="wrap" id="posts">
+        @foreach (var p in Model)
+        {
+            <article class="post@(p.IsOffer ? " offer" : "")" id="post-@p.Id">
+                <div class="post-head">
+                    <div class="avatar">AL</div>
+                    <div class="who">
+                        <b>Aliya Lounge</b>
+                        <small><span class="ago" data-utc="@Utc(p.CreatedAt)"></span>@if (p.IsPinned) {<span> · <i class="fas fa-thumbtack"></i> Pinned</span>}</small>
+                    </div>
+                    @if (p.IsOffer)
+                    {
+                        <span class="tag"><i class="fas fa-gift"></i> Offer</span>
+                    }
+                </div>
+                @if (!string.IsNullOrEmpty(p.Title))
+                {
+                    <h2 class="post-title">@p.Title</h2>
+                }
+                @if (!string.IsNullOrEmpty(p.Body))
+                {
+                    <div class="post-body linkify">@p.Body</div>
+                }
+                @if (!string.IsNullOrEmpty(p.ImagePath))
+                {
+                    <a class="post-img" href="@p.ImagePath" target="_blank" rel="noopener"><img src="@p.ImagePath" alt="" loading="lazy" /></a>
+                }
+            </article>
+        }
+
+        @if (!Model.Any())
+        {
+            <div class="empty">
+                <i class="fas fa-newspaper"></i>
+                <b>Nothing here yet</b>
+                <span>News and offers from Aliya Lounge will show up here.</span>
+            </div>
+        }
+
+        <button class="older" id="older" type="button" data-before="@(lastUnpinned?.Id)" @(hasMore && lastUnpinned != null ? "" : "hidden")>Show older posts</button>
+    </div>
+    <div class="ag-tabbar-space"></div>
+</main>
+
+<partial name="_UserTabBar" />
+
+<script src="~/js/chat-links.js" asp-append-version="true"></script>
+<script src="~/js/pull-refresh.js" asp-append-version="true"></script>
+<script src="~/js/feed.js" asp-append-version="true"></script>
+<script>
+    Feed.initHome();
+    PullRefresh.attach(document.querySelector(".feed-head"), { always: true });
+    PullRefresh.attach(document.getElementById("feed-scroll"));
+</script>
+</body>
+</html>

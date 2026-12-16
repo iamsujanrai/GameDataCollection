@@ -51,6 +51,7 @@ namespace GameDataCollection.Controllers
                 UserId = user.Id,
                 FullName = user.FullName,
                 Email = user.Email,
+                EmailVerified = user.EmailConfirmed,
                 AccountCreatedAt = await AccountCreatedDate.GetAsync(_userManager, _db, user),
                 GameRecord = gameRecord,
                 SpinHistory = await _spinService.GetSpinHistoryAsync(user.Id),

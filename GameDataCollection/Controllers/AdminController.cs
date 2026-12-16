@@ -440,6 +440,9 @@ namespace GameDataCollection.Controllers
             }
             catch { /* the grant is saved; the page also refreshes on its own */ }
 
+            // Notifications tab + phone push: "You got N bonus spins!"
+            await HttpContext.RequestServices.GetRequiredService<NotificationService>().NotifySpinsGrantedAsync(vm.UserId, vm.SpinsToGrant);
+
             _notyf.Success($"Granted {vm.SpinsToGrant} spin(s) to {user?.FullName ?? user?.Email}.");
             return RedirectToAction(nameof(GrantSpins));
         }

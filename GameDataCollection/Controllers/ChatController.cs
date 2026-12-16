@@ -128,7 +128,7 @@ namespace GameDataCollection.Controllers
             var users = await _userManager.Users
                 .Where(u => u.Id != adminId)
                 .OrderBy(u => u.FullName)
-                .Select(u => new ChatUserSummary { UserId = u.Id, Name = u.FullName ?? u.Email ?? "User", Email = u.Email })
+                .Select(u => new ChatUserSummary { UserId = u.Id, Name = u.FullName ?? u.Email ?? "User", Email = u.Email, Verified = u.EmailConfirmed })
                 .ToListAsync();
             var usersById = users.ToDictionary(u => u.UserId);
 
@@ -142,6 +142,7 @@ namespace GameDataCollection.Controllers
                         UserId = otherId,
                         Name = u?.Name ?? "Unknown user",
                         Email = u?.Email,
+                        Verified = u?.Verified ?? false,
                         LastMessage = m.Message,
                         LastIsImage = string.IsNullOrEmpty(m.Message) && !string.IsNullOrEmpty(m.ImagePath),
                         LastFromAdmin = m.SenderId == adminId,

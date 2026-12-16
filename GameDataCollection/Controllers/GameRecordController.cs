@@ -58,9 +58,9 @@ namespace GameDataCollection.Controllers
             return View(new RegisterViewModel { ReferralCode = @ref?.Trim() });
         }
 
-        // Sign-up: full name, email and a password the user chooses. Creates the login
-        // account (unverified) and emails a 6-digit code; entering it on /Account/VerifyEmail
-        // verifies the email, signs the user in and opens the chat.
+        // Sign-up: full name, email and any password the user chooses. Creates the account
+        // (email not verified yet), signs the user in and opens the chat. Verifying the email
+        // is up to the user: Profile → Verify email sends a 6-digit code.
         [HttpPost]
         [AllowAnonymous]
         [ValidateAntiForgeryToken]
@@ -87,7 +87,6 @@ namespace GameDataCollection.Controllers
 
             try
             {
-                // No CAPTCHA: the emailed code (OTP) is what proves a real person owns the email
                 var normalized = _userManager.NormalizeEmail(vm.Email);
                 var exists = await _userManager.Users
                     .AnyAsync(u => u.NormalizedEmail == normalized || u.NormalizedUserName == normalized);
@@ -103,7 +102,7 @@ namespace GameDataCollection.Controllers
                     UserName = vm.Email,
                     Email = vm.Email,
                     FullName = vm.FullName,
-                    EmailConfirmed = false   // set once they enter the emailed code
+                    EmailConfirmed = false   // until they choose to verify it from their profile
                 };
                 var result = await _userManager.CreateAsync(user, vm.Password);
                 if (!result.Succeeded)
@@ -122,9 +121,14 @@ namespace GameDataCollection.Controllers
                     await Referrals.SetReferredByAsync(_userManager, user, referrer);
                 await Referrals.GetOrCreateCodeAsync(_userManager, _context, user);
 
-                // Email the one-time code
-                await _emailVerification.SendCodeAsync(user);
-                return RedirectToAction("VerifyEmail", "Login", new { email = user.Email });
+                // Straight in: verifying the email is optional (Profile → Verify email)
+                await HttpContext.RequestServices.GetRequiredService<GameDataCollection.Auth.TokenService>().SignInAsync(HttpContext, user);
+
+                // Tell whoever referred them (Notifications tab + phone push)
+                await HttpContext.RequestServices.GetRequiredService<NotificationService>().NotifyReferrerAsync(user);
+
+                _notyf.Success($"Welcome, {user.FullName}!");
+                return Redirect("/Chat/Index");
             }
             catch (Exception)
             {

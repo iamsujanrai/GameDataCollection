@@ -70,7 +70,13 @@
         .conv:hover { background: var(--hover); }
         .conv.active { background: var(--active); }
         .conv .meta { flex: 1; min-width: 0; }
-        .conv .name { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .conv .name { font-size: 15px; display: flex; align-items: center; gap: 5px; min-width: 0; }
+        .conv .name .nm, .chat-head .who .name .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+        /* Email verified (blue tick) / not verified (grey tag) beside the user's name */
+        .vbadge { flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; line-height: 1; }
+        .vbadge.yes { color: var(--blue); font-size: 14px; }
+        .vbadge.no { color: #65676b; background: #e4e6eb; border-radius: 9px; padding: 3px 7px; }
         .conv .preview { font-size: 13px; color: var(--muted); display: flex; gap: 4px; min-width: 0; }
         .conv .preview .text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .conv .preview .time { flex-shrink: 0; }
@@ -97,7 +103,7 @@
             box-shadow: 0 1px 2px rgba(0,0,0,.04); min-height: 61px;
         }
         .chat-head .who { flex: 1; min-width: 0; }
-        .chat-head .who .name { font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chat-head .who .name { font-weight: 600; font-size: 16px; display: flex; align-items: center; gap: 6px; min-width: 0; }
         .chat-head .who .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .back-to-list { display: none; color: var(--blue); font-size: 20px; padding: 4px 8px 4px 0; }
         .conn-status { font-size: 12px; color: var(--muted); }
@@ -363,7 +369,7 @@
     const initialUserId = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SelectedUserId));
     const users = new Map(@(Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Users, jsonOptions))).map(u => [u.userId, u]));
     const convs = new Map(@(Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Conversations, jsonOptions))).map(c => [c.userId, {
-        userId: c.userId, name: c.name, email: c.email,
+        userId: c.userId, name: c.name, email: c.email, verified: c.verified,
         lastText: c.lastIsImage ? null : c.lastMessage, lastIsImage: c.lastIsImage,
         lastFromAdmin: c.lastFromAdmin, lastAt: new Date(c.lastAtUtc), unread: c.unread
     }]));
@@ -382,6 +388,30 @@
         return ((parts[0] || "?")[0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
     }
     function avatar(el, id, name) { el.textContent = initials(name); el.style.background = colorFor(id); }
+
+    // Name + "email verified" badge (verifying is optional for users)
+    function isVerified(id) {
+        const u = users.get(id) || convs.get(id);
+        return !!(u && u.verified);
+    }
+    function setName(el, id, name) {
+        el.innerHTML = "";
+        const nm = document.createElement("span");
+        nm.className = "nm";
+        nm.textContent = name;
+        const badge = document.createElement("span");
+        if (isVerified(id)) {
+            badge.className = "vbadge yes";
+            badge.title = "Email verified";
+            badge.innerHTML = '<i class="fas fa-check-circle"></i>';
+        } else {
+            badge.className = "vbadge no";
+            badge.title = "This user hasn't verified their email";
+            badge.textContent = "Not verified";
+        }
+        badge.setAttribute("aria-label", badge.title);
+        el.append(nm, badge);
+    }
 
     function sameDay(a, b) { return a.toDateString() === b.toDateString(); }
     function listTime(d) {
@@ -414,7 +444,7 @@
         meta.className = "meta";
         const name = document.createElement("div");
         name.className = "name";
-        name.textContent = c.name;
+        setName(name, c.userId, c.name);
         const preview = document.createElement("div");
         preview.className = "preview";
         const text = document.createElement("span");
@@ -577,7 +607,7 @@
                     if (!messagesEl.querySelector(".seen")) updateSeen();
                     messagesEl.scrollTop = messagesEl.scrollHeight - oldHeight + oldTop;   // stay where you were
                 }
-                updateTop(($("head-name").textContent));
+                updateTop(($("head-name").querySelector(".nm") || $("head-name")).textContent);
             })
             .catch(() => {
                 if (token === loadToken) topEl.textContent = "Could not load earlier messages. Scroll up to try again.";
@@ -613,7 +643,7 @@
         $("chat-view").style.display = "flex";
         app.classList.add("show-chat");
         avatar($("head-avatar"), userId, info.name);
-        $("head-name").textContent = info.name;
+        setName($("head-name"), userId, info.name);
         $("head-sub").textContent = info.email || "";
 
         const c = convs.get(userId);

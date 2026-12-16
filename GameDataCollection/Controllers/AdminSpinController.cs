@@ -111,6 +111,9 @@ namespace GameDataCollection.Controllers
             try { await _hub.Clients.User(userId).SendAsync("SpinsUpdated"); }
             catch { /* the grant is saved; the page also refreshes on its own */ }
 
+            // Notifications tab + phone push: "You got N bonus spins!"
+            await HttpContext.RequestServices.GetRequiredService<NotificationService>().NotifySpinsGrantedAsync(userId, spins);
+
             return Json(new { ok = true, granted = spins });
         }
 

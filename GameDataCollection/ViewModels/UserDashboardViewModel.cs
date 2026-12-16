@@ -6,6 +6,8 @@ namespace GameDataCollection.ViewModels
     {
         public string FullName { get; set; }
         public string Email { get; set; }
+        /// <summary>The user entered the code we emailed them (optional).</summary>
+        public bool EmailVerified { get; set; }
         public int SpinsRemainingToday { get; set; }
         public int FreeSpinsRemaining { get; set; }
         public int GrantedSpinsRemaining { get; set; }
