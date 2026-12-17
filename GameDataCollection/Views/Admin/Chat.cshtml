@@ -235,6 +235,23 @@
         .sp-list .tag.given { background: #e7f3ff; color: var(--blue); }
         .sp-empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
 
+        /* ── Referrals popup (next to Spins) ── */
+        .head-btn.ref { background: #ffe8ec; color: #c0223b; }
+        .head-btn.ref:hover { background: #ffd3db; }
+        .sheet-head .ico.ref { background: #ffe8ec; color: #e0284a; }
+        .rf-code { display: flex; align-items: center; gap: 10px; margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+        .rf-code .txt { flex: 1; min-width: 0; }
+        .rf-code .txt small { display: block; font-size: 12px; color: var(--muted); }
+        .rf-code .txt b { display: block; font-size: 20px; letter-spacing: 3px; color: var(--blue); }
+        .rf-copy { height: 34px; padding: 0 14px; border-radius: 17px; background: #f0f2f5; font-weight: 600; font-size: 14px; flex-shrink: 0; }
+        .rf-copy.done { background: #e6f4ea; color: #1e8e3e; }
+        .sp-list li.rf-person { cursor: pointer; border-radius: 8px; }
+        .sp-list li.rf-person:hover { background: #f5f6f7; }
+        .sp-list .tag.ok { background: #e7f3ff; color: var(--blue); }
+        .rf-site { margin-top: 16px; background: #f5f6f7; border-radius: 10px; padding: 9px 12px; font-size: 13px; color: var(--muted); }
+        .rf-site:empty { display: none; }
+        .rf-site b { color: var(--text); }
+
         /* ── Phones: list and chat take turns ── */
         @@media (max-width: 767px) {
             .sidebar { width: 100%; border-right: 0; }
@@ -290,6 +307,7 @@
                     <div class="sub" id="head-sub"></div>
                 </div>
                 <span class="conn-status" id="conn-status"></span>
+                <button type="button" class="head-btn ref" id="ref-btn" title="Referral code and people they referred" aria-label="Referrals"><i class="fas fa-user-friends"></i><span>Referrals</span></button>
                 <button type="button" class="head-btn" id="spins-btn" title="Give spins and see spin results" aria-label="Spins"><i class="fas fa-dharmachakra"></i><span>Spins</span></button>
             </div>
 
@@ -356,6 +374,39 @@
 
             <div class="sp-section">Spins given</div>
             <ul class="sp-list" id="sp-grants"></ul>
+        </div>
+    </div>
+</div>
+
+<!-- Referrals popup: the user's referral code, who referred them and who they referred -->
+<div class="sheet-backdrop" id="ref-sheet">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rf-title">
+        <div class="sheet-head">
+            <div class="ico ref"><i class="fas fa-user-friends"></i></div>
+            <div class="ttl"><b id="rf-title">Referrals</b><small id="rf-name"></small></div>
+            <button type="button" id="rf-refresh" title="Refresh" aria-label="Refresh"><i class="fas fa-sync-alt"></i></button>
+            <button type="button" id="rf-close" title="Close" aria-label="Close"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="sheet-body">
+            <div class="sp-stats">
+                <div class="sp-stat"><b id="rf-total">–</b><span>Total referred</span></div>
+                <div class="sp-stat"><b id="rf-verified">–</b><span>Verified</span></div>
+                <div class="sp-stat"><b id="rf-unverified">–</b><span>Not verified</span></div>
+            </div>
+            <div class="sp-warn" id="rf-warn" style="display:none;"></div>
+
+            <div class="rf-code" id="rf-code-box" style="display:none;">
+                <div class="txt"><small>Their referral code</small><b id="rf-code"></b></div>
+                <button type="button" class="rf-copy" id="rf-copy"><i class="fas fa-copy"></i> Copy</button>
+            </div>
+
+            <div class="sp-section">Referred by</div>
+            <ul class="sp-list" id="rf-by"></ul>
+
+            <div class="sp-section">People they referred <small id="rf-count-note"></small></div>
+            <ul class="sp-list" id="rf-list"></ul>
+
+            <div class="rf-site" id="rf-site"></div>
         </div>
     </div>
 </div>
@@ -706,7 +757,7 @@
         if (history.state && history.state.userId) history.back(); else { history.replaceState({}, "", location.pathname); closeChat(); }
     });
     window.addEventListener("popstate", e => {
-        if (lbOpen || spinOpen) return;        // that Back closed a photo / the Spins popup (handled below)
+        if (lbOpen || spinOpen || refOpen) return;   // that Back closed a photo / the Spins or Referrals popup (handled below)
         const id = (e.state && e.state.userId) || new URLSearchParams(location.search).get("userId");
         if (id) openChat(id, false); else closeChat();
     });
@@ -1019,6 +1070,119 @@
         } finally {
             updateGiveButton();
         }
+    });
+
+    // ── Referrals popup ───────────────────────────────────────────────────
+    // Header shortcut next to Spins: the user's referral code, who referred them and
+    // everyone they referred (with the total). Tap a person to open their chat.
+    const refSheet = $("ref-sheet");
+    let refOpen = false, refUserId = null, refLoadToken = 0;
+
+    function joinedText(iso) { return iso ? "Joined " + when(iso) : "Joined"; }
+    function personItem(p, tag, tagCls) {
+        const li = listItem("fa-user", "", p.name, p.joinedUtc !== undefined ? joinedText(p.joinedUtc) : "Tap to open their chat", tag, tagCls);
+        const dot = li.querySelector(".dot");
+        dot.textContent = initials(p.name);
+        dot.style.background = colorFor(p.userId);
+        dot.style.color = "#fff";
+        dot.style.fontSize = "12px";
+        dot.style.fontWeight = "600";
+        if (users.has(p.userId) || convs.has(p.userId)) {
+            li.classList.add("rf-person");
+            li.title = "Open chat with " + p.name;
+            li.addEventListener("click", () => openPersonChat(p.userId));
+        }
+        return li;
+    }
+    function openPersonChat(id) {
+        if (!users.has(id) && !convs.has(id)) return;
+        hideRefs();
+        // Swap the popup's Back step for the new chat, so Back returns to the chat we came from
+        history.replaceState({ userId: id }, "", "?userId=" + encodeURIComponent(id));
+        openChat(id, false);
+    }
+
+    function loadRefs() {
+        const userId = refUserId, token = ++refLoadToken;
+        if (!userId) return;
+        const btn = $("rf-refresh");
+        btn.classList.add("spinning");
+        fetch("/AdminReferral/Summary?userId=" + encodeURIComponent(userId), { cache: "no-store" })
+            .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+            .then(d => {
+                if (token !== refLoadToken || userId !== refUserId) return;
+                $("rf-total").textContent = d.total;
+                $("rf-verified").textContent = d.verifiedCount;
+                $("rf-unverified").textContent = d.total - d.verifiedCount;
+
+                const warn = $("rf-warn");
+                warn.style.display = d.isAdmin ? "" : "none";
+                warn.textContent = d.isAdmin ? "This is an admin account. Admins don't have a referral code." : "";
+
+                $("rf-code-box").style.display = d.code ? "" : "none";
+                $("rf-code").textContent = d.code || "";
+
+                const by = $("rf-by");
+                by.innerHTML = "";
+                if (d.referredBy) by.append(personItem(d.referredBy));
+                else by.append(el("li", "sp-empty", "Nobody. They signed up without a referral code."));
+
+                const list = $("rf-list");
+                list.innerHTML = "";
+                if (!d.referred.length) list.append(el("li", "sp-empty", "Nobody has signed up with their code yet."));
+                d.referred.forEach(p => list.append(personItem(p, p.verified ? "Verified" : "Not verified", p.verified ? "ok" : "")));
+                $("rf-count-note").textContent = d.total ? d.total + (d.total === 1 ? " person" : " people") : "";
+
+                const site = $("rf-site");
+                site.innerHTML = "";
+                site.append("Whole site: ", el("b", null, d.siteUsers.toLocaleString()), d.siteUsers === 1 ? " user, " : " users, ",
+                    el("b", null, d.siteReferred.toLocaleString()), " joined with a referral code");
+            })
+            .catch(() => {
+                if (token !== refLoadToken) return;
+                $("rf-list").innerHTML = "";
+                $("rf-list").append(el("li", "sp-empty", "Could not load referrals. Tap refresh to try again."));
+            })
+            .finally(() => { if (token === refLoadToken) btn.classList.remove("spinning"); });
+    }
+
+    function openRefs() {
+        if (!currentId) return;
+        const info = convs.get(currentId) || users.get(currentId) || {};
+        refUserId = currentId;
+        $("rf-name").textContent = info.name || "";
+        ["rf-total", "rf-verified", "rf-unverified"].forEach(id => $(id).textContent = "–");
+        $("rf-warn").style.display = "none";
+        $("rf-code-box").style.display = "none";
+        $("rf-by").innerHTML = "";
+        $("rf-list").innerHTML = '<li class="sp-empty">Loading…</li>';
+        $("rf-count-note").textContent = "";
+        $("rf-site").innerHTML = "";
+        $("rf-copy").classList.remove("done");
+        $("rf-copy").innerHTML = '<i class="fas fa-copy"></i> Copy';
+        refSheet.classList.add("open");
+        if (!refOpen) {
+            refOpen = true;
+            history.pushState(Object.assign({}, history.state, { refSheet: true }), "");
+        }
+        loadRefs();
+    }
+    function hideRefs() { refSheet.classList.remove("open"); refOpen = false; refUserId = null; refLoadToken++; }
+    function closeRefs() {
+        if (!refOpen) return;
+        if (history.state && history.state.refSheet) history.back(); else hideRefs();
+    }
+    $("ref-btn").addEventListener("click", openRefs);
+    $("rf-close").addEventListener("click", closeRefs);
+    $("rf-refresh").addEventListener("click", loadRefs);
+    refSheet.addEventListener("click", e => { if (e.target === refSheet) closeRefs(); });   // tap outside
+    window.addEventListener("popstate", () => { if (refOpen) hideRefs(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && refOpen) closeRefs(); });
+    $("rf-copy").addEventListener("click", () => {
+        const code = $("rf-code").textContent, b = $("rf-copy");
+        if (!code) return;
+        const done = () => { b.classList.add("done"); b.innerHTML = '<i class="fas fa-check"></i> Copied'; };
+        if (navigator.clipboard) navigator.clipboard.writeText(code).then(done, () => {}); else done();
     });
 
     // ── Start ────────────────────────────────────────────────────────────
