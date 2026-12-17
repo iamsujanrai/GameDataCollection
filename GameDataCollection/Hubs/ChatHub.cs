@@ -21,7 +21,14 @@ namespace GameDataCollection.Hubs
             _push = push;
         }
 
-        public async Task SendMessage(string receiverId, string message)
+        // SignalR can't overload by name, so replies have their own methods
+        // (pages loaded before an update still call the old two-argument ones).
+        public Task SendMessage(string receiverId, string message) => SendAsync(receiverId, message, null, null);
+        public Task SendReply(string receiverId, string message, long replyToId) => SendAsync(receiverId, message, null, replyToId);
+        public Task SendImageMessage(string receiverId, string imagePath) => SendAsync(receiverId, null, imagePath, null);
+        public Task SendImageReply(string receiverId, string imagePath, long replyToId) => SendAsync(receiverId, null, imagePath, replyToId);
+
+        private async Task SendAsync(string receiverId, string? message, string? imagePath, long? replyToId)
         {
             var senderId = Context.User!.FindFirst(ClaimTypes.NameIdentifier)!.Value;
             if (await AccountStatus.IsInactiveAsync(_db, senderId))
@@ -32,8 +39,11 @@ namespace GameDataCollection.Hubs
                 SenderId = senderId,
                 ReceiverId = receiverId,
                 Message = message,
+                ImagePath = imagePath,
                 SentAt = DateTime.UtcNow,
-                IsRead = false
+                IsRead = false,
+                // Only a message from this same conversation can be replied to
+                ReplyToId = await ChatReplies.InConversationAsync(_db, replyToId, senderId, receiverId)
             };
             _db.ChatMessages.Add(chatMessage);
             await _db.SaveChangesAsync();
@@ -44,9 +54,11 @@ namespace GameDataCollection.Hubs
                 senderId,
                 receiverId,
                 message,
-                imagePath = (string?)null,
+                imagePath,
                 sentAt = chatMessage.SentAt.ToString("hh:mm tt"),
-                sentAtUtc = DateTime.SpecifyKind(chatMessage.SentAt, DateTimeKind.Utc)
+                sentAtUtc = DateTime.SpecifyKind(chatMessage.SentAt, DateTimeKind.Utc),
+                replyTo = await ChatReplies.PreviewAsync(_db, chatMessage.ReplyToId),
+                editedAtUtc = (DateTime?)null
             };
 
             await Clients.User(receiverId).SendAsync("ReceiveMessage", payload);
@@ -56,39 +68,51 @@ namespace GameDataCollection.Hubs
             await NotifyAsync(chatMessage);
         }
 
-        public async Task SendImageMessage(string receiverId, string imagePath)
+        /// <summary>
+        /// The admin changes the text of one of their own messages. The old text is logged in
+        /// ChatMessageEdits, and both chats show "Edited" with the time straight away.
+        /// </summary>
+        public async Task EditMessage(long messageId, string message)
         {
-            var senderId = Context.User!.FindFirst(ClaimTypes.NameIdentifier)!.Value;
-            if (await AccountStatus.IsInactiveAsync(_db, senderId))
-                throw new HubException(AccountStatus.InactiveMessage);
+            if (!Context.User!.IsInRole(Roles.Admin))
+                throw new HubException("Only the admin can edit messages.");
 
-            var chatMessage = new ChatMessage
+            var adminId = Context.User!.FindFirst(ClaimTypes.NameIdentifier)!.Value;
+            var text = (message ?? "").Trim();
+            if (text.Length == 0)
+                throw new HubException("The message can't be empty.");
+            if (text.Length > ChatReplies.MaxMessageLength)
+                throw new HubException($"Keep it under {ChatReplies.MaxMessageLength} characters.");
+
+            var chatMessage = await _db.ChatMessages.FirstOrDefaultAsync(m => m.Id == messageId);
+            if (chatMessage == null || chatMessage.SenderId != adminId)
+                throw new HubException("You can only edit your own messages.");
+            if (string.IsNullOrEmpty(chatMessage.Message))
+                throw new HubException("Photos can't be edited.");
+            if (chatMessage.Message == text)
+                return;   // nothing changed
+
+            var now = DateTime.UtcNow;
+            _db.ChatMessageEdits.Add(new ChatMessageEdit
             {
-                SenderId = senderId,
-                ReceiverId = receiverId,
-                ImagePath = imagePath,
-                SentAt = DateTime.UtcNow,
-                IsRead = false
-            };
-            _db.ChatMessages.Add(chatMessage);
+                MessageId = chatMessage.Id,
+                OldMessage = chatMessage.Message,
+                EditedAt = now,
+                EditedById = adminId
+            });
+            chatMessage.Message = text;
+            chatMessage.EditedAt = now;
             await _db.SaveChangesAsync();
 
             var payload = new
             {
                 id = chatMessage.Id,
-                senderId,
-                receiverId,
-                message = (string?)null,
-                imagePath,
-                sentAt = chatMessage.SentAt.ToString("hh:mm tt"),
-                sentAtUtc = DateTime.SpecifyKind(chatMessage.SentAt, DateTimeKind.Utc)
+                message = text,
+                preview = ChatReplies.Shorten(text),   // for quotes of this message in replies
+                editedAtUtc = DateTime.SpecifyKind(now, DateTimeKind.Utc)
             };
-
-            await Clients.User(receiverId).SendAsync("ReceiveMessage", payload);
-            await Clients.User(senderId).SendAsync("ReceiveMessage", payload);
-            await Clients.User(receiverId).SendAsync("NewMessageNotification");
-
-            await NotifyAsync(chatMessage);
+            await Clients.User(chatMessage.ReceiverId).SendAsync("MessageEdited", payload);
+            await Clients.User(adminId).SendAsync("MessageEdited", payload);
         }
 
         public async Task MarkRead(string senderId)

@@ -229,10 +229,11 @@ namespace GameDataCollection.Controllers
             await _userManager.SetLockoutEndDateAsync(user!, null);
             await _userManager.ResetAccessFailedCountAsync(user!);
 
-            // The reset link arrived by email, which proves they own it
-            if (!user!.EmailConfirmed)
+            // After a password reset the account counts as unverified again: the admin sees
+            // "Not verified" in the chat until the user verifies from their profile
+            if (user!.EmailConfirmed)
             {
-                user.EmailConfirmed = true;
+                user.EmailConfirmed = false;
                 await _userManager.UpdateAsync(user);
             }
 

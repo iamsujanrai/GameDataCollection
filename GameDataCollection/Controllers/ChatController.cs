@@ -79,11 +79,12 @@ namespace GameDataCollection.Controllers
             var page = await query
                 .OrderByDescending(m => m.Id)
                 .Take(MessagesPageSize + 1)
-                .Select(m => new { m.Id, m.SenderId, m.Message, m.ImagePath, m.SentAt, m.IsRead })
+                .Select(m => new { m.Id, m.SenderId, m.Message, m.ImagePath, m.SentAt, m.IsRead, m.ReplyToId, m.EditedAt })
                 .ToListAsync();
             var hasMore = page.Count > MessagesPageSize;
             if (hasMore) page.RemoveAt(page.Count - 1);
             page.Reverse();   // oldest first
+            var replies = await ChatReplies.PreviewsAsync(_db, page.Select(m => m.ReplyToId));
 
             return Json(new
             {
@@ -95,7 +96,9 @@ namespace GameDataCollection.Controllers
                     message = m.Message,
                     imagePath = m.ImagePath,
                     sentAtUtc = DateTime.SpecifyKind(m.SentAt, DateTimeKind.Utc),
-                    isRead = m.IsRead
+                    isRead = m.IsRead,
+                    editedAtUtc = ChatReplies.Utc(m.EditedAt),
+                    replyTo = m.ReplyToId.HasValue && replies.TryGetValue(m.ReplyToId.Value, out var r) ? r : null
                 })
             });
         }
@@ -116,7 +119,7 @@ namespace GameDataCollection.Controllers
                 .ToListAsync();
             var lastMessages = await _db.ChatMessages
                 .Where(m => lastIds.Contains(m.Id))
-                .Select(m => new { m.SenderId, m.ReceiverId, m.Message, m.ImagePath, m.SentAt })
+                .Select(m => new { m.Id, m.SenderId, m.ReceiverId, m.Message, m.ImagePath, m.SentAt })
                 .ToListAsync();
 
             var unreadByUser = await _db.ChatMessages
@@ -143,6 +146,7 @@ namespace GameDataCollection.Controllers
                         Name = u?.Name ?? "Unknown user",
                         Email = u?.Email,
                         Verified = u?.Verified ?? false,
+                        LastId = m.Id,
                         LastMessage = m.Message,
                         LastIsImage = string.IsNullOrEmpty(m.Message) && !string.IsNullOrEmpty(m.ImagePath),
                         LastFromAdmin = m.SenderId == adminId,
@@ -183,11 +187,12 @@ namespace GameDataCollection.Controllers
             var page = await query
                 .OrderByDescending(m => m.Id)
                 .Take(MessagesPageSize + 1)
-                .Select(m => new { m.Id, m.SenderId, m.Message, m.ImagePath, m.SentAt, m.IsRead })
+                .Select(m => new { m.Id, m.SenderId, m.Message, m.ImagePath, m.SentAt, m.IsRead, m.ReplyToId, m.EditedAt })
                 .ToListAsync();
             var hasMore = page.Count > MessagesPageSize;
             if (hasMore) page.RemoveAt(page.Count - 1);
             page.Reverse();   // oldest first
+            var replies = await ChatReplies.PreviewsAsync(_db, page.Select(m => m.ReplyToId));
 
             // Opening the conversation reads all of the user's messages, loaded or not
             if (beforeId == null)
@@ -209,7 +214,9 @@ namespace GameDataCollection.Controllers
                     message = m.Message,
                     imagePath = m.ImagePath,
                     sentAtUtc = DateTime.SpecifyKind(m.SentAt, DateTimeKind.Utc),
-                    isRead = m.IsRead
+                    isRead = m.IsRead,
+                    editedAtUtc = ChatReplies.Utc(m.EditedAt),
+                    replyTo = m.ReplyToId.HasValue && replies.TryGetValue(m.ReplyToId.Value, out var r) ? r : null
                 })
             });
         }
@@ -219,7 +226,7 @@ namespace GameDataCollection.Controllers
         // Text, an image from UploadImage, or both.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SendToAdmin(string? message, string? imagePath)
+        public async Task<IActionResult> SendToAdmin(string? message, string? imagePath, long? replyToId = null)
         {
             if (!string.IsNullOrEmpty(imagePath) && !ChatImagePath.IsMatch(imagePath))
                 return BadRequest(new { error = "Invalid image." });
@@ -241,7 +248,8 @@ namespace GameDataCollection.Controllers
                 Message = string.IsNullOrWhiteSpace(message) ? null : message.Trim(),
                 ImagePath = string.IsNullOrEmpty(imagePath) ? null : imagePath,
                 SentAt = DateTime.UtcNow,
-                IsRead = false
+                IsRead = false,
+                ReplyToId = await ChatReplies.InConversationAsync(_db, replyToId, userId, adminId)
             };
             _db.ChatMessages.Add(chatMessage);
             await _db.SaveChangesAsync();
@@ -254,7 +262,9 @@ namespace GameDataCollection.Controllers
                 message = chatMessage.Message,
                 imagePath = chatMessage.ImagePath,
                 sentAt = chatMessage.SentAt.ToString("hh:mm tt"),
-                sentAtUtc = DateTime.SpecifyKind(chatMessage.SentAt, DateTimeKind.Utc)
+                sentAtUtc = DateTime.SpecifyKind(chatMessage.SentAt, DateTimeKind.Utc),
+                replyTo = await ChatReplies.PreviewAsync(_db, chatMessage.ReplyToId),
+                editedAtUtc = (DateTime?)null
             };
 
             await _hub.Clients.User(adminId).SendAsync("ReceiveMessage", payload);
@@ -264,6 +274,40 @@ namespace GameDataCollection.Controllers
             _push.QueueUserMessageToAdmin(adminId, userId, sender?.FullName ?? sender?.Email, chatMessage.Message);
 
             return Json(payload);
+        }
+
+        // ── Edit history of a message (admin chat: tap "Edited") ─────────
+        // The current text plus every earlier version, newest first.
+        [HttpGet]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> MessageEdits(long id)
+        {
+            var adminId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
+            var message = await _db.ChatMessages
+                .Where(m => m.Id == id && (m.SenderId == adminId || m.ReceiverId == adminId))
+                .Select(m => new { m.Id, m.Message, m.SentAt, m.EditedAt })
+                .FirstOrDefaultAsync();
+            if (message == null)
+                return NotFound(new { error = "Message not found." });
+
+            var edits = await _db.ChatMessageEdits
+                .Where(e => e.MessageId == id)
+                .OrderByDescending(e => e.EditedAt)
+                .Select(e => new { e.OldMessage, e.EditedAt })
+                .ToListAsync();
+
+            // Each old text was shown from the previous edit (or sending) until this edit
+            var versions = new List<object>
+            {
+                new { message = message.Message, fromUtc = ChatReplies.Utc(message.EditedAt ?? message.SentAt), current = true }
+            };
+            for (var i = 0; i < edits.Count; i++)
+            {
+                var from = i + 1 < edits.Count ? edits[i + 1].EditedAt : message.SentAt;
+                versions.Add(new { message = edits[i].OldMessage, fromUtc = ChatReplies.Utc(from), current = false, replacedUtc = ChatReplies.Utc(edits[i].EditedAt) });
+            }
+
+            return Json(new { id = message.Id, sentAtUtc = ChatReplies.Utc(message.SentAt), editCount = edits.Count, versions });
         }
 
         // ── Recent messages with the admin (JSON, for the mobile popup) ───

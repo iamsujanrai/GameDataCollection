@@ -22,6 +22,7 @@ namespace GameDataCollection.ViewModels
         public string? Email { get; set; }
         /// <summary>The user entered the code we emailed them (verifying is optional).</summary>
         public bool Verified { get; set; }
+        public long LastId { get; set; }
         public string? LastMessage { get; set; }
         public bool LastIsImage { get; set; }
         public bool LastFromAdmin { get; set; }

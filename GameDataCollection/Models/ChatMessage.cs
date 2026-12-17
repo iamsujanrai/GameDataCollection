@@ -21,6 +21,12 @@ namespace GameDataCollection.Models
 
         public bool IsRead { get; set; }
 
+        /// <summary>The message this one replies to (same conversation), if any. No foreign key.</summary>
+        public long? ReplyToId { get; set; }
+
+        /// <summary>When the admin last edited this message; the old text is kept in ChatMessageEdits.</summary>
+        public DateTime? EditedAt { get; set; }
+
         [ForeignKey(nameof(SenderId))]
         public virtual User? Sender { get; set; }
 

@@ -28,6 +28,7 @@ namespace GameDataCollection.DbContext
             modelBuilder.Entity<Post>().HasIndex(p => new { p.IsPinned, p.CreatedAt });
             modelBuilder.Entity<Notification>().HasIndex(n => new { n.UserId, n.CreatedAt });
             modelBuilder.Entity<Notification>().HasIndex(n => n.PostId);
+            modelBuilder.Entity<ChatMessageEdit>().HasIndex(e => e.MessageId);
 
             foreach (var foreignKey in modelBuilder.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
             {
@@ -56,5 +57,6 @@ namespace GameDataCollection.DbContext
         public DbSet<ShopOrder> ShopOrders { get; set; }
         public DbSet<Post> Posts { get; set; }
         public DbSet<Notification> Notifications { get; set; }
+        public DbSet<ChatMessageEdit> ChatMessageEdits { get; set; }
     }
 }

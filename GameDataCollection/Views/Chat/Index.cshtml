@@ -17,6 +17,7 @@
     <link rel="apple-touch-icon" href="/dist/img/AdminLTELogo.png" />
     <title>Aliya Lounge Chat Room</title>
     <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
+    <link rel="stylesheet" href="~/css/chat-actions.css" asp-append-version="true" />
     <style>
         :root {
             --blue: #0084ff;
@@ -205,6 +206,7 @@
 
 <script src="~/js/message-sound.js" asp-append-version="true"></script>
 <script src="~/js/chat-links.js" asp-append-version="true"></script>
+<script src="~/js/chat-actions.js" asp-append-version="true"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
 <script>
 (function () {
@@ -253,8 +255,13 @@
             row.appendChild(face);
         }
 
+        if (m.id) row.dataset.id = m.id;
+        row.dataset.text = m.message || "";
+
         const stack = document.createElement("div");
         stack.className = "stack";
+        // Quote of the message this one replies to
+        if (m.replyTo) stack.appendChild(ChatActions.quote(m.replyTo, replyLabel(m.replyTo, mine)));
         if (m.imagePath) {
             const b = document.createElement("div");
             b.className = "bubble photo";
@@ -278,8 +285,24 @@
             ChatLinks.setLinkedText(b, m.message);   // links open in a new tab
             stack.appendChild(b);
         }
+        if (m.editedAtUtc) stack.appendChild(ChatActions.edited(m.editedAtUtc));   // the admin changed it
         row.appendChild(stack);
+
+        // Reply — hover button on a computer, press and hold on a phone
+        ChatActions.attach(row, () => {
+            const id = row.dataset.id, text = row.dataset.text;
+            if (!id) return [];   // still sending
+            const acts = [{ icon: "fa-reply", label: "Reply", run: () => startReply(row, !!m.imagePath) }];
+            if (text) acts.push({ icon: "fa-copy", label: "Copy", touchOnly: true, run: () => ChatActions.copy(text) });
+            return acts;
+        }, () => row.dataset.text || (m.imagePath ? "📷 Photo" : ""));
         return row;
+    }
+
+    // "You replied to Aliya Lounge", "Aliya Lounge replied to you", …
+    function replyLabel(r, mine) {
+        const origMine = r.senderId === myId;
+        return (mine ? "You" : "Aliya Lounge") + " replied to " + (origMine ? (mine ? "yourself" : "you") : (mine ? "Aliya Lounge" : "themself"));
     }
 
     // Builds messages (oldest first) following `prev`; returns them and the last one's details
@@ -435,6 +458,18 @@
         last.after(s);
         if (stick) scrollToEnd();
     }
+    // The admin edited a message: show the new text and "Edited <time>" right away
+    conn.on("MessageEdited", function (e) {
+        if (!e) return;
+        const row = messagesEl.querySelector('.row[data-id="' + e.id + '"]');
+        if (row) {
+            row.dataset.text = e.message;
+            const b = row.querySelector(".bubble:not(.photo)");
+            if (b) { b.classList.toggle("big", isBigEmoji(e.message)); ChatLinks.setLinkedText(b, e.message); }
+            ChatActions.setEdited(row, e.editedAtUtc);
+        }
+        ChatActions.updateQuotes(messagesEl, e.id, e.preview);
+    });
     // New offer/post/referral: bump the Notifications tab's badge
     conn.on("NotificationAdded", function () { if (window.AgNotifBadge) AgNotifBadge(); });
     conn.on("MessagesRead", function (e) {
@@ -474,24 +509,41 @@
     sendBtn.addEventListener("mousedown", e => { if (document.activeElement === input) e.preventDefault(); });
     $("pending-cancel").addEventListener("click", clearPhoto);
 
+    // ── Reply ────────────────────────────────────────────────────────────
+    const composeBar = ChatActions.composerBar(document.querySelector(".composer-row"));
+    let replyTo = null;
+    function startReply(row, isPhoto) {
+        showReply({ id: Number(row.dataset.id), senderId: row.dataset.mine === "1" ? myId : adminId, message: row.dataset.text || null, isPhoto: isPhoto });
+        input.focus();
+    }
+    function showReply(r) {
+        replyTo = r;
+        composeBar.show("fa-reply", "Replying to " + (r.senderId === myId ? "yourself" : "Aliya Lounge"), ChatActions.snippet(r), cancelReply);
+    }
+    function cancelReply() { replyTo = null; composeBar.hide(); }
+    input.addEventListener("keydown", e => { if (e.key === "Escape" && replyTo) { e.preventDefault(); cancelReply(); } });
+
     async function send() {
         if (sending) return;
         const text = input.value.trim() || (pendingPhoto ? "" : "👍");
         const photo = pendingPhoto;
+        const reply = replyTo;
         sending = true;
         errorEl.style.display = "none";
 
         // Show it straight away, faded until the server confirms
-        const row = appendMessages([{ senderId: myId, message: text || null, imagePath: photo, sentAtUtc: new Date().toISOString() }]);
+        const row = appendMessages([{ senderId: myId, message: text || null, imagePath: photo, sentAtUtc: new Date().toISOString(), replyTo: reply }]);
         row.classList.add("pending");
         scrollToEnd();
         input.value = "";
         autoGrow();
         clearPhoto();
+        cancelReply();
 
         const form = new FormData();
         if (text) form.append("message", text);
         if (photo) form.append("imagePath", photo);
+        if (reply) form.append("replyToId", String(reply.id));
         try {
             const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
             const r = await fetch("/Chat/SendToAdmin", { method: "POST", headers: { "RequestVerificationToken": token }, body: form });
@@ -500,8 +552,10 @@
                 try { reason = (await r.json()).error || ""; } catch { }
                 throw new Error(reason);
             }
+            try { const sent = await r.json(); if (sent && sent.id) row.dataset.id = sent.id; } catch { }   // now it can be replied to
             row.classList.remove("pending");
         } catch (err) {
+            if (reply) showReply(reply);   // put the reply back too, so sending again keeps it
             row.classList.remove("pending");
             row.dataset.read = "0";
             updateSeen();

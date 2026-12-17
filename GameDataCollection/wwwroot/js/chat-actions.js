@@ -1,0 +1,189 @@
+// Reply and edit for chat bubbles, shared by the user chat and the admin chat.
+//  - quote(): the little "replied to" quote above a reply (tap it to jump to the original)
+//  - edited(): the "Edited 3:15 PM" line under an edited message
+//  - attach(): hover buttons on a computer; press and hold on a phone opens a menu
+//  - composerBar(): the "Replying to … / Editing message" bar above the message box
+window.ChatActions = (function () {
+    "use strict";
+    const canHover = window.matchMedia("(hover: hover)").matches;
+
+    function el(tag, cls, text) {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text != null) e.textContent = text;
+        return e;
+    }
+
+    function timeText(iso) {
+        const d = new Date(iso), now = new Date();
+        const t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        if (d.toDateString() === now.toDateString()) return t;
+        const y = new Date(now); y.setDate(now.getDate() - 1);
+        if (d.toDateString() === y.toDateString()) return "yesterday " + t;
+        return d.toLocaleDateString([], { month: "short", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" }) + ", " + t;
+    }
+
+    function snippet(r) { return r && r.message ? r.message : (r && r.isPhoto ? "📷 Photo" : "Message"); }
+
+    function quote(r, label) {
+        const wrap = el("div", "rq-wrap");
+        const top = el("div", "rq-label");
+        top.innerHTML = '<i class="fas fa-reply"></i>';
+        top.append(" " + label);
+        const q = el("div", "rq", snippet(r));
+        q.dataset.replyId = r.id;
+        q.title = "Show the original message";
+        q.addEventListener("click", e => { e.stopPropagation(); jumpTo(wrap.closest(".messages"), r.id); });
+        wrap.append(top, q);
+        return wrap;
+    }
+
+    // Scroll to a message and flash it (if it's loaded)
+    function jumpTo(container, id) {
+        const row = container && container.querySelector('.row[data-id="' + id + '"]');
+        if (!row) return false;
+        row.scrollIntoView({ block: "center", behavior: "smooth" });
+        row.classList.remove("ca-flash");
+        void row.offsetWidth;
+        row.classList.add("ca-flash");
+        setTimeout(() => row.classList.remove("ca-flash"), 1600);
+        return true;
+    }
+
+    function edited(iso, onClick) {
+        const e = el(onClick ? "button" : "div", "edited" + (onClick ? " link" : ""), "Edited " + timeText(iso));
+        e.dataset.utc = iso;
+        if (onClick) {
+            e.type = "button";
+            e.title = "See what it said before";
+            e.addEventListener("click", ev => { ev.stopPropagation(); onClick(); });
+        }
+        return e;
+    }
+
+    function setEdited(row, iso, onClick) {
+        const old = row.querySelector(".edited");
+        const fresh = edited(iso, onClick);
+        if (old) old.replaceWith(fresh); else row.querySelector(".stack").appendChild(fresh);
+    }
+
+    // Quotes of this message in other people's replies follow the edit
+    function updateQuotes(container, id, text) {
+        container.querySelectorAll('.rq[data-reply-id="' + id + '"]').forEach(q => { q.textContent = text || "Message"; });
+    }
+
+    async function copy(text) {
+        try { await navigator.clipboard.writeText(text); return true; }
+        catch (_) {
+            const t = el("textarea"); t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
+            document.body.appendChild(t); t.select();
+            let ok = false; try { ok = document.execCommand("copy"); } catch (__) { }
+            t.remove(); return ok;
+        }
+    }
+
+    // ── Press-and-hold menu (phones) ───────────────────────────────────────
+    let menuBg = null;
+    function closeMenu() { if (menuBg) menuBg.classList.remove("open"); }
+    function openMenu(actions, preview) {
+        if (!menuBg) {
+            menuBg = el("div", "ca-menu-bg");
+            menuBg.addEventListener("click", e => { if (e.target === menuBg) closeMenu(); });
+            document.body.appendChild(menuBg);
+            document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
+        }
+        menuBg.innerHTML = "";
+        const menu = el("div", "ca-menu");
+        if (preview) menu.appendChild(el("div", "ca-preview", preview));
+        actions.forEach(a => {
+            const b = el("button");
+            b.type = "button";
+            b.innerHTML = '<i class="fas ' + a.icon + '"></i>';
+            b.append(a.label);
+            b.addEventListener("click", () => { closeMenu(); a.run(); });
+            menu.appendChild(b);
+        });
+        const cancel = el("button", "ca-cancel", "Cancel");
+        cancel.type = "button";
+        cancel.addEventListener("click", closeMenu);
+        menu.appendChild(cancel);
+        menuBg.appendChild(menu);
+        menuBg.classList.add("open");
+        if (navigator.vibrate) { try { navigator.vibrate(15); } catch (_) { } }
+    }
+
+    // getActions() is asked each time, so it reflects the row's current state
+    // (e.g. a message that just got its id from the server). Items: { icon, label, run, touchOnly }
+    function attach(row, getActions, getPreview) {
+        const stack = row.querySelector(".stack");
+        if (!stack) return;
+
+        if (canHover) {
+            const bar = el("div", "msg-acts");
+            row.appendChild(bar);
+            row.addEventListener("mouseenter", () => {
+                bar.innerHTML = "";
+                getActions().filter(a => !a.touchOnly).forEach(a => {
+                    const b = el("button", "msg-act");
+                    b.type = "button";
+                    b.title = a.label;
+                    b.setAttribute("aria-label", a.label);
+                    b.innerHTML = '<i class="fas ' + a.icon + '"></i>';
+                    b.addEventListener("click", e => { e.stopPropagation(); a.run(); });
+                    bar.appendChild(b);
+                });
+            });
+            return;
+        }
+
+        let timer = null, sx = 0, sy = 0;
+        const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+        stack.addEventListener("touchstart", e => {
+            if (e.target.closest(".rq, .edited, a")) return;
+            const t = e.touches[0]; sx = t.clientX; sy = t.clientY;
+            cancel();
+            timer = setTimeout(() => {
+                timer = null;
+                const actions = getActions();
+                if (actions.length) openMenu(actions, getPreview ? getPreview() : "");
+            }, 450);
+        }, { passive: true });
+        stack.addEventListener("touchmove", e => {
+            const t = e.touches[0];
+            if (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10) cancel();
+        }, { passive: true });
+        stack.addEventListener("touchend", cancel);
+        stack.addEventListener("touchcancel", cancel);
+        stack.addEventListener("contextmenu", e => e.preventDefault());   // no browser menu on long press
+    }
+
+    // ── Bar above the message box ────────────────────────────────────────────
+    function composerBar(before) {
+        const bar = el("div", "ca-bar");
+        bar.style.display = "none";
+        before.parentNode.insertBefore(bar, before);
+        let onClose = null;
+        return {
+            show(icon, title, text, close) {
+                bar.innerHTML = "";
+                const lead = el("i", "fas " + icon + " lead");
+                const t = el("div", "t");
+                t.append(el("b", null, title), el("span", null, text || ""));
+                const x = el("button");
+                x.type = "button";
+                x.setAttribute("aria-label", "Cancel");
+                x.title = "Cancel";
+                x.innerHTML = '<i class="fas fa-times"></i>';
+                x.addEventListener("mousedown", e => e.preventDefault());   // keep the keyboard up
+                x.addEventListener("click", () => { const f = onClose; onClose = null; bar.style.display = "none"; if (f) f(); });
+                bar.append(lead, t, x);
+                onClose = close;
+                bar.style.display = "";
+            },
+            hide() { onClose = null; bar.style.display = "none"; },
+            get open() { return bar.style.display !== "none"; }
+        };
+    }
+
+    return { quote, jumpTo, edited, setEdited, updateQuotes, attach, composerBar, copy, timeText, snippet, canHover };
+})();

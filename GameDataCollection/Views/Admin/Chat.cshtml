@@ -15,6 +15,7 @@
     <link rel="apple-touch-icon" href="/dist/img/AdminLTELogo.png" />
     <title>Chats - Aliya Lounge</title>
     <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
+    <link rel="stylesheet" href="~/css/chat-actions.css" asp-append-version="true" />
     <style>
         :root {
             --blue: #0084ff;
@@ -235,6 +236,15 @@
         .sp-list .tag.given { background: #e7f3ff; color: var(--blue); }
         .sp-empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
 
+        /* ── Edit history popup ── */
+        .eh-list { list-style: none; }
+        .eh-item { padding: 10px 0; border-bottom: 1px solid #f0f2f5; }
+        .eh-item:last-child { border-bottom: 0; }
+        .eh-head { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+        .eh-text { font-size: 15px; white-space: pre-wrap; word-break: break-word; background: #f5f6f7; border-radius: 12px; padding: 8px 12px; }
+        .eh-item:not(.now) .eh-text { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(101,103,107,.45); }
+        .eh-item.now .eh-head { color: var(--blue); font-weight: 600; }
+
         /* ── Referrals popup (next to Spins) ── */
         .head-btn.ref { background: #ffe8ec; color: #c0223b; }
         .head-btn.ref:hover { background: #ffd3db; }
@@ -378,6 +388,20 @@
     </div>
 </div>
 
+<!-- Edit history of a message (tap "Edited" under it) -->
+<div class="sheet-backdrop" id="edit-sheet">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="eh-title">
+        <div class="sheet-head">
+            <div class="ico" style="background:#e7f3ff;color:var(--blue);"><i class="fas fa-history"></i></div>
+            <div class="ttl"><b id="eh-title">Edit history</b><small id="eh-sub"></small></div>
+            <button type="button" id="eh-close" title="Close" aria-label="Close"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="sheet-body">
+            <ul class="eh-list" id="eh-list"></ul>
+        </div>
+    </div>
+</div>
+
 <!-- Referrals popup: the user's referral code, who referred them and who they referred -->
 <div class="sheet-backdrop" id="ref-sheet">
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rf-title">
@@ -413,6 +437,7 @@
 
 <script src="~/js/message-sound.js" asp-append-version="true"></script>
 <script src="~/js/chat-links.js" asp-append-version="true"></script>
+<script src="~/js/chat-actions.js" asp-append-version="true"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
 <script>
 (function () {
@@ -422,7 +447,7 @@
     const convs = new Map(@(Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Conversations, jsonOptions))).map(c => [c.userId, {
         userId: c.userId, name: c.name, email: c.email, verified: c.verified,
         lastText: c.lastIsImage ? null : c.lastMessage, lastIsImage: c.lastIsImage,
-        lastFromAdmin: c.lastFromAdmin, lastAt: new Date(c.lastAtUtc), unread: c.unread
+        lastFromAdmin: c.lastFromAdmin, lastAt: new Date(c.lastAtUtc), unread: c.unread, lastId: c.lastId
     }]));
 
     const $ = id => document.getElementById(id);
@@ -563,8 +588,13 @@
         row.dataset.t = date.getTime();
         row.dataset.mine = mine ? "1" : "0";
         if (mine) row.dataset.read = m.isRead ? "1" : "0";
+        if (m.id) row.dataset.id = m.id;
+        row.dataset.text = m.message || "";
         const stack = document.createElement("div");
         stack.className = "stack";
+
+        // Quote of the message this one replies to
+        if (m.replyTo) stack.appendChild(ChatActions.quote(m.replyTo, replyLabel(m.replyTo, mine)));
 
         if (m.imagePath) {
             const b = document.createElement("div");
@@ -589,8 +619,26 @@
             ChatLinks.setLinkedText(b, m.message);   // links open in a new tab
             stack.appendChild(b);
         }
+        if (m.editedAtUtc) stack.appendChild(ChatActions.edited(m.editedAtUtc, () => openEditHistory(row.dataset.id)));
         row.appendChild(stack);
+
+        // Reply (any message) and Edit (your own text) — hover buttons, or press and hold on a phone
+        ChatActions.attach(row, () => {
+            const id = row.dataset.id, text = row.dataset.text;
+            if (!id) return [];
+            const acts = [{ icon: "fa-reply", label: "Reply", run: () => startReply(row, !!m.imagePath) }];
+            if (mine && text) acts.push({ icon: "fa-pen", label: "Edit", run: () => startEdit(row) });
+            if (text) acts.push({ icon: "fa-copy", label: "Copy", touchOnly: true, run: () => ChatActions.copy(text) });
+            return acts;
+        }, () => row.dataset.text || (m.imagePath ? "📷 Photo" : ""));
         return row;
+    }
+
+    // "You replied to Rita", "Rita replied to you", …
+    function replyLabel(r, mine) {
+        const name = ((convs.get(currentId) || users.get(currentId) || {}).name || "them").split(" ")[0];
+        const origMine = r.senderId === adminId;
+        return (mine ? "You" : name) + " replied to " + (origMine ? (mine ? "yourself" : "you") : (mine ? name : "themself"));
     }
 
     // Builds messages (oldest first) that follow `prev`; returns them and the last one's time/side
@@ -688,6 +736,7 @@
         if (!info) return;
         currentId = userId;
         clearPhoto();
+        cancelCompose();
         errorEl.style.display = "none";
 
         $("placeholder").style.display = "none";
@@ -782,6 +831,7 @@
             c = { userId: otherId, name: u.name, email: u.email, unread: 0 };
             convs.set(otherId, c);
         }
+        c.lastId = msg.id;
         c.lastText = msg.message || null;
         c.lastIsImage = !msg.message && !!msg.imagePath;
         c.lastFromAdmin = !fromUser;
@@ -843,10 +893,44 @@
     input.addEventListener("input", () => { autoGrow(); updateSendState(); });
     input.addEventListener("keydown", e => {
         if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+        else if (e.key === "Escape" && (replyTo || editing)) { e.preventDefault(); cancelCompose(); }
     });
     sendBtn.addEventListener("click", send);
 
     function showError(text) { errorEl.textContent = text; errorEl.style.display = ""; }
+
+    // ── Reply / edit ─────────────────────────────────────────────────────
+    // Reply: the next message you send quotes that message. Edit: the box holds your
+    // message's text and Send saves the change (the old text is kept in the edit log).
+    const composeBar = ChatActions.composerBar(document.querySelector(".composer-row"));
+    let replyTo = null, editing = null, draftBeforeEdit = "";
+
+    function startReply(row, isPhoto) {
+        if (editing) cancelCompose();
+        replyTo = { id: Number(row.dataset.id), message: row.dataset.text || null, isPhoto: isPhoto };
+        const who = row.dataset.mine === "1" ? "yourself" : (((convs.get(currentId) || users.get(currentId) || {}).name) || "them");
+        composeBar.show("fa-reply", "Replying to " + who, ChatActions.snippet(replyTo), cancelCompose);
+        input.focus();
+    }
+    function startEdit(row) {
+        if (!editing) draftBeforeEdit = input.value;
+        replyTo = null;
+        clearPhoto();
+        editing = { id: Number(row.dataset.id), original: row.dataset.text };
+        composeBar.show("fa-pen", "Editing your message", row.dataset.text, cancelCompose);
+        input.value = row.dataset.text;
+        autoGrow();
+        updateSendState();
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+    }
+    function cancelCompose() {
+        if (editing) { input.value = draftBeforeEdit; draftBeforeEdit = ""; autoGrow(); }
+        replyTo = null;
+        editing = null;
+        composeBar.hide();
+        updateSendState();
+    }
 
     async function send() {
         if (sendBtn.disabled) return;
@@ -854,19 +938,82 @@
         errorEl.style.display = "none";
         sendBtn.disabled = true;
         try {
-            // The hub echoes each message back, which adds it to the chat
-            if (photo) await conn.invoke("SendImageMessage", to, photo);
-            if (text) await conn.invoke("SendMessage", to, text);
+            if (editing) {
+                if (text !== editing.original) await conn.invoke("EditMessage", editing.id, text);
+                draftBeforeEdit = "";
+                input.value = "";
+                autoGrow();
+                editing = null;
+                composeBar.hide();
+                return;
+            }
+            // The hub echoes each message back, which adds it to the chat.
+            // A reply quotes the first message sent (the photo, if there is one).
+            const rid = replyTo ? replyTo.id : null;
+            if (photo) await (rid ? conn.invoke("SendImageReply", to, photo, rid) : conn.invoke("SendImageMessage", to, photo));
+            if (text) await (rid && !photo ? conn.invoke("SendReply", to, text, rid) : conn.invoke("SendMessage", to, text));
             input.value = "";
             autoGrow();
             clearPhoto();
+            replyTo = null;
+            composeBar.hide();
         } catch (e) {
-            showError("Could not send. Check your connection and try again.");
+            const reason = e && e.message && e.message.includes("HubException: ") ? e.message.split("HubException: ").pop() : "";
+            showError(reason || (editing ? "Could not save the change. Try again." : "Could not send. Check your connection and try again."));
         } finally {
             updateSendState();
             input.focus();
         }
     }
+
+    // An edit (yours, from another tab, or seen by the user) updates the bubble right away
+    conn.on("MessageEdited", function (e) {
+        if (!e) return;
+        const row = messagesEl.querySelector('.row[data-id="' + e.id + '"]');
+        if (row) {
+            row.dataset.text = e.message;
+            const b = row.querySelector(".bubble:not(.photo)");
+            if (b) ChatLinks.setLinkedText(b, e.message);
+            ChatActions.setEdited(row, e.editedAtUtc, () => openEditHistory(row.dataset.id));
+        }
+        ChatActions.updateQuotes(messagesEl, e.id, e.preview);
+        for (const c of convs.values()) if (c.lastId === e.id) { c.lastText = e.message; renderList(); break; }
+    });
+
+    // ── Edit history (tap "Edited") ──────────────────────────────────────
+    const editSheet = $("edit-sheet");
+    function closeEditHistory() { editSheet.classList.remove("open"); }
+    function openEditHistory(id) {
+        if (!id) return;
+        const list = $("eh-list");
+        list.innerHTML = '<li class="sp-empty">Loading…</li>';
+        $("eh-sub").textContent = "";
+        editSheet.classList.add("open");
+        fetch("/Chat/MessageEdits?id=" + encodeURIComponent(id), { cache: "no-store" })
+            .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+            .then(d => {
+                $("eh-sub").textContent = "Sent " + ChatActions.timeText(d.sentAtUtc) + " · edited " + d.editCount + (d.editCount === 1 ? " time" : " times");
+                list.innerHTML = "";
+                d.versions.forEach(v => {
+                    const li = document.createElement("li");
+                    li.className = "eh-item" + (v.current ? " now" : "");
+                    const head = document.createElement("div");
+                    head.className = "eh-head";
+                    head.textContent = v.current
+                        ? "Now · since " + ChatActions.timeText(v.fromUtc)
+                        : "Before · " + ChatActions.timeText(v.fromUtc) + " to " + ChatActions.timeText(v.replacedUtc);
+                    const text = document.createElement("div");
+                    text.className = "eh-text";
+                    text.textContent = v.message || "";
+                    li.append(head, text);
+                    list.appendChild(li);
+                });
+            })
+            .catch(() => { list.innerHTML = '<li class="sp-empty">Could not load the edit history.</li>'; });
+    }
+    $("eh-close").addEventListener("click", closeEditHistory);
+    editSheet.addEventListener("click", e => { if (e.target === editSheet) closeEditHistory(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") closeEditHistory(); });
 
     // ── Photos ───────────────────────────────────────────────────────────
     const pendingEl = $("pending-photo");
