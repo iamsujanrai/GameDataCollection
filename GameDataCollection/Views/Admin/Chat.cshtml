@@ -238,7 +238,13 @@
 
         /* ── Monthly bonus today: section at the top of the chat list (admin only) ── */
         .bonus-tag { flex-shrink: 0; color: #e0284a; font-size: 13px; }
-        .section-label.bonus { color: #e0284a; display: flex; align-items: center; gap: 6px; }
+        .section-label.bonus {
+            color: #e0284a; display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
+            margin: 4px 0; padding: 10px 10px; border-radius: 10px; background: #fff1f3;
+        }
+        .section-label.bonus:hover { background: #ffe4e9; }
+        .section-label.bonus .chev { margin-left: auto; font-size: 12px; transition: transform .15s; }
+        .section-label.bonus.open .chev { transform: rotate(180deg); }
 
         /* ── Edit history popup ── */
         .eh-list { list-style: none; }
@@ -450,6 +456,10 @@
     const users = new Map(@(Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Users, jsonOptions))).map(u => [u.userId, u]));
     const bonusToday = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.BonusToday, jsonOptions));
     const bonusIds = new Set(bonusToday.map(b => b.userId));
+    // Monthly bonus list: collapsed until the admin opens it (remembered on this device)
+    const bonusExpandedKey = "ag-monthly-bonus-expanded";
+    let bonusExpanded = false;
+    try { bonusExpanded = localStorage.getItem(bonusExpandedKey) === "1"; } catch (_) { }
     function monthsText(n) { return n === 12 ? "1 year" : n % 12 === 0 ? (n / 12) + " years" : n + (n === 1 ? " month" : " months"); }
     const convs = new Map(@(Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Conversations, jsonOptions))).map(c => [c.userId, {
         userId: c.userId, name: c.name, email: c.email, verified: c.verified,
@@ -569,15 +579,29 @@
         const matches = c => !q || (c.name || "").toLowerCase().includes(q) || (c.email || "").toLowerCase().includes(q);
         list.innerHTML = "";
 
-        // Monthly bonus today: pinned at the top of the list (they also stay in their usual place below)
+        // Monthly bonus today: pinned at the top of the list (they also stay in their usual place below).
+        // The heading expands/collapses the list; a search always shows the matching users.
         const due = bonusToday.filter(b => matches(b));
         if (due.length) {
-            const label = document.createElement("div");
-            label.className = "section-label bonus";
+            const open = bonusExpanded || !!q;
+            const label = document.createElement("button");
+            label.type = "button";
+            label.className = "section-label bonus" + (open ? " open" : "");
+            label.setAttribute("aria-expanded", open ? "true" : "false");
+            label.title = open ? "Hide the monthly bonus list" : "Show the monthly bonus list";
             label.innerHTML = '<i class="fas fa-gift"></i>';
             label.append(" Monthly bonus today (" + due.length + ")");
+            const chev = document.createElement("i");
+            chev.className = "fas fa-chevron-down chev";
+            label.appendChild(chev);
+            label.addEventListener("click", () => {
+                if (q) return;   // searching: always shown
+                bonusExpanded = !bonusExpanded;
+                try { localStorage.setItem(bonusExpandedKey, bonusExpanded ? "1" : "0"); } catch (_) { }
+                renderList();
+            });
             list.appendChild(label);
-            due.forEach(b => {
+            if (open) due.forEach(b => {
                 const joined = new Date(b.joinedUtc).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
                 const c = convs.get(b.userId);
                 list.appendChild(convButton({
