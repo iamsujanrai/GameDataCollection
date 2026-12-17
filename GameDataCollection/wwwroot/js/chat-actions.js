@@ -112,11 +112,40 @@ window.ChatActions = (function () {
         if (navigator.vibrate) { try { navigator.vibrate(15); } catch (_) { } }
     }
 
+    // ── Tap a message to see when it was sent ─────────────────────────────
+    function sentText(d) {
+        const now = new Date(), t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        if (d.toDateString() === now.toDateString()) return "Today " + t;
+        const y = new Date(now); y.setDate(now.getDate() - 1);
+        if (d.toDateString() === y.toDateString()) return "Yesterday " + t;
+        if (now - d < 6 * 864e5) return d.toLocaleDateString([], { weekday: "long" }) + " " + t;
+        return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" }) + ", " + t;
+    }
+    function toggleTime(row) {
+        const stack = row.querySelector(".stack");
+        const open = stack.querySelector(".msg-time");
+        const container = row.closest(".messages") || document;
+        container.querySelectorAll(".msg-time").forEach(e => e.remove());   // one at a time
+        if (open || !row.dataset.t) return;
+        const line = el("div", "msg-time", (row.dataset.mine === "1" ? "Sent " : "") + sentText(new Date(Number(row.dataset.t))));
+        stack.appendChild(line);
+        if (line.getBoundingClientRect().bottom > window.innerHeight - 80) line.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+
     // getActions() is asked each time, so it reflects the row's current state
     // (e.g. a message that just got its id from the server). Items: { icon, label, run, touchOnly }
     function attach(row, getActions, getPreview) {
         const stack = row.querySelector(".stack");
         if (!stack) return;
+
+        // Tap/click a message (not a link, photo, quote or "Edited") to show its time
+        let heldMenu = false;
+        stack.addEventListener("click", e => {
+            if (heldMenu) { heldMenu = false; return; }   // that tap opened the press-and-hold menu
+            if (e.target.closest("a, img, .rq, .edited, button")) return;
+            if (window.getSelection && String(window.getSelection()).length) return;   // selecting text
+            toggleTime(row);
+        });
 
         if (canHover) {
             const bar = el("div", "msg-acts");
@@ -144,6 +173,8 @@ window.ChatActions = (function () {
             cancel();
             timer = setTimeout(() => {
                 timer = null;
+                heldMenu = true;
+                setTimeout(() => { heldMenu = false; }, 800);
                 const actions = getActions();
                 if (actions.length) openMenu(actions, getPreview ? getPreview() : "");
             }, 450);
