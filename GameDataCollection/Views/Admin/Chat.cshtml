@@ -236,6 +236,10 @@
         .sp-list .tag.given { background: #e7f3ff; color: var(--blue); }
         .sp-empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
 
+        /* ── Monthly bonus today: section at the top of the chat list (admin only) ── */
+        .bonus-tag { flex-shrink: 0; color: #e0284a; font-size: 13px; }
+        .section-label.bonus { color: #e0284a; display: flex; align-items: center; gap: 6px; }
+
         /* ── Edit history popup ── */
         .eh-list { list-style: none; }
         .eh-item { padding: 10px 0; border-bottom: 1px solid #f0f2f5; }
@@ -444,6 +448,9 @@
     const adminId = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AdminId));
     const initialUserId = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SelectedUserId));
     const users = new Map(@(Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Users, jsonOptions))).map(u => [u.userId, u]));
+    const bonusToday = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.BonusToday, jsonOptions));
+    const bonusIds = new Set(bonusToday.map(b => b.userId));
+    function monthsText(n) { return n === 12 ? "1 year" : n % 12 === 0 ? (n / 12) + " years" : n + (n === 1 ? " month" : " months"); }
     const convs = new Map(@(Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Conversations, jsonOptions))).map(c => [c.userId, {
         userId: c.userId, name: c.name, email: c.email, verified: c.verified,
         lastText: c.lastIsImage ? null : c.lastMessage, lastIsImage: c.lastIsImage,
@@ -487,6 +494,13 @@
         }
         badge.setAttribute("aria-label", badge.title);
         el.append(nm, badge);
+        if (bonusIds.has(id)) {
+            const gift = document.createElement("i");
+            gift.className = "fas fa-gift bonus-tag";
+            gift.title = "Monthly bonus today";
+            gift.setAttribute("aria-label", "Monthly bonus today");
+            el.appendChild(gift);
+        }
     }
 
     function sameDay(a, b) { return a.toDateString() === b.toDateString(); }
@@ -526,7 +540,7 @@
         const text = document.createElement("span");
         text.className = "text";
         if (isNew) {
-            text.textContent = c.email || "Start a conversation";
+            text.textContent = c.sub || c.email || "Start a conversation";
         } else {
             const body = c.lastIsImage ? "📷 Photo" : (c.lastText || "");
             text.textContent = (c.lastFromAdmin ? "You: " : "") + body;
@@ -555,7 +569,31 @@
         const matches = c => !q || (c.name || "").toLowerCase().includes(q) || (c.email || "").toLowerCase().includes(q);
         list.innerHTML = "";
 
+        // Monthly bonus today: pinned at the top of the list (they also stay in their usual place below)
+        const due = bonusToday.filter(b => matches(b));
+        if (due.length) {
+            const label = document.createElement("div");
+            label.className = "section-label bonus";
+            label.innerHTML = '<i class="fas fa-gift"></i>';
+            label.append(" Monthly bonus today (" + due.length + ")");
+            list.appendChild(label);
+            due.forEach(b => {
+                const joined = new Date(b.joinedUtc).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+                const c = convs.get(b.userId);
+                list.appendChild(convButton({
+                    userId: b.userId, name: b.name, email: b.email, unread: c ? c.unread : 0,
+                    sub: "Joined " + joined + " · " + monthsText(b.months) + " with us"
+                }, true));
+            });
+        }
+
         const sorted = [...convs.values()].filter(matches).sort((a, b) => b.lastAt - a.lastAt);
+        if (due.length && sorted.length) {
+            const label = document.createElement("div");
+            label.className = "section-label";
+            label.textContent = "Chats";
+            list.appendChild(label);
+        }
         sorted.forEach(c => list.appendChild(convButton(c, false)));
 
         // Every other user (no messages yet) is listed under the chats, A–Z, so any of them can be messaged

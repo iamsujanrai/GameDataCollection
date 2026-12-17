@@ -163,7 +163,8 @@ namespace GameDataCollection.Controllers
                 AdminId = adminId,
                 SelectedUserId = userId,
                 Conversations = conversations,
-                Users = users
+                Users = users,
+                BonusToday = await MonthlyBonus.DueTodayAsync(_userManager, _db)
             });
         }
 

@@ -13,6 +13,9 @@ namespace GameDataCollection.ViewModels
 
         /// <summary>Every user, for starting a new conversation from the search box.</summary>
         public List<ChatUserSummary> Users { get; set; } = new();
+
+        /// <summary>Users whose monthly bonus is today (listed at the top of the admin chat list).</summary>
+        public List<GameDataCollection.Services.MonthlyBonus.Due> BonusToday { get; set; } = new();
     }
 
     public class ChatConversationSummary
