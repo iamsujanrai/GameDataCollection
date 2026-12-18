@@ -7,7 +7,9 @@
 <html lang="en">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    @* No zooming, like the user chat: a zoomed-in page (pinch, double-tap, or an iPhone auto-zooming
+       into a small text box) leaves the messages filling the screen and the message box off the bottom. *@
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
     <meta name="theme-color" content="#ffffff" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Aliya Lounge" />
@@ -281,6 +283,8 @@
             .back-to-list { display: inline-block; }
             .bubble, .row .stack { max-width: 80%; }
             .bubble img { max-width: 220px; }
+            /* iPhones zoom the page into any text box under 16px; that zoom pushed the message box off screen */
+            .composer textarea, .search input, .sp-chips input, .sp-grant .note { font-size: 16px; }
             .head-btn span { display: none; }          /* icon only on phones */
             .head-btn { width: 36px; padding: 0; justify-content: center; }
             .sheet-backdrop { align-items: flex-end; padding: 0; }
