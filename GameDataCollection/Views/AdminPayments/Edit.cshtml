@@ -47,7 +47,7 @@
                     <div class="form-group">
                         <label asp-for="TagName"><strong>Tag name</strong> <span class="text-muted small">(optional)</span></label>
                         <input asp-for="TagName" class="form-control" maxlength="100" placeholder="e.g. $AliyaLounge or @@Aliya-Lounge" />
-                        <small class="form-text text-muted">Sent to the user as "@(string.IsNullOrEmpty(Model.Name) ? "Chime" : Model.Name) tag: …" so they know who to pay.</small>
+                        <small class="form-text text-muted">Sent to the user as its own message, right after "Here's our @(string.IsNullOrEmpty(Model.Name) ? "Chime" : Model.Name) 👇", so it's easy to copy.</small>
                         <span asp-validation-for="TagName" class="text-danger small"></span>
                     </div>
 

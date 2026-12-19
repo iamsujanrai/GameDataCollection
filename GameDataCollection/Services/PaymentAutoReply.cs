@@ -92,11 +92,14 @@ namespace GameDataCollection.Services
                     if (!fromAdmin && LastSent.TryGetValue(key, out var last) && now - last < RepeatAfter) continue;
                     LastSent[key] = now;
 
+                    // One message per line: "Here's our Chime 👇", the tag on its own (easy to copy),
+                    // the link, the note, then the QR photo
                     var lines = new List<string> { $"Here's our {m.Name} 👇" };
-                    if (!string.IsNullOrWhiteSpace(m.TagName)) lines.Add($"{m.Name} tag: {m.TagName.Trim()}");
+                    if (!string.IsNullOrWhiteSpace(m.TagName)) lines.Add(m.TagName.Trim());
                     if (!string.IsNullOrWhiteSpace(m.Link)) lines.Add(m.Link.Trim());
                     if (!string.IsNullOrWhiteSpace(m.Note)) lines.Add(m.Note.Trim());
-                    await SendAsync(adminId, userId, string.Join("\n", lines), null);
+                    foreach (var line in lines)
+                        await SendAsync(adminId, userId, line, null);
                     if (!string.IsNullOrEmpty(m.QrImagePath))
                         await SendAsync(adminId, userId, null, m.QrImagePath);
 
