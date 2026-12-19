@@ -144,6 +144,28 @@
         body.typing .ag-tabbar, body.typing .ag-tabbar-space { display: none; }
         body.typing .composer { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
 
+        /* ── My game usernames (🎮 button) ── */
+        .gp-bg { position: fixed; inset: 0; z-index: 45; background: rgba(0,0,0,.4); display: none; align-items: flex-end; justify-content: center; }
+        .gp-bg.open { display: flex; }
+        .gp { background: #fff; width: 100%; max-width: 480px; max-height: 80vh; max-height: 80dvh; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; box-shadow: 0 -4px 20px rgba(0,0,0,.15); }
+        .gp-head { display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 14px; border-bottom: 1px solid var(--line); }
+        .gp-ico { width: 38px; height: 38px; border-radius: 50%; background: #ede7ff; color: #5b2bd6; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
+        .gp-ttl { flex: 1; min-width: 0; }
+        .gp-ttl b { display: block; font-size: 16px; }
+        .gp-ttl small { display: block; font-size: 12px; color: var(--muted); }
+        .gp-head button { width: 36px; height: 36px; border-radius: 50%; color: var(--muted); font-size: 16px; }
+        .gp-body { overflow-y: auto; padding: 6px 10px max(14px, env(safe-area-inset-bottom)); }
+        .gp-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #f0f2f5; }
+        .gp-row:last-child { border-bottom: 0; }
+        .gp-pick { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 8px 10px; border-radius: 10px; }
+        .gp-pick:active { background: #f0f2f5; }
+        .gp-pick b { font-size: 15px; }
+        .gp-pick span { font-size: 14px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .gp-pick .gp-send { font-size: 12px; color: var(--blue); font-weight: 600; margin-top: 2px; }
+        .gp-copy { flex-shrink: 0; height: 36px; padding: 0 12px; border-radius: 18px; background: #f0f2f5; font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
+        .gp-copy.done { background: #e6f4ea; color: #1e8e3e; }
+        .gp-empty { color: var(--muted); font-size: 14px; text-align: center; padding: 22px 12px; line-height: 1.4; }
+
         /* ── Lightbox ── */
         #lightbox { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 50; align-items: center; justify-content: center; }
         #lightbox.open { display: flex; }
@@ -191,6 +213,7 @@
             <i class="fas fa-image"></i>
             <input type="file" id="photo-input" accept="image/*" style="display:none;" />
         </label>
+        <button type="button" class="icon-btn" id="games-btn" title="My game usernames" aria-label="My game usernames"><i class="fas fa-gamepad"></i></button>
         <textarea id="msg-input" rows="1" placeholder="Aa" maxlength="1000"></textarea>
         <button class="icon-btn" id="send-btn" aria-label="Send a like"><i class="fas fa-thumbs-up"></i></button>
     </div>
@@ -200,6 +223,18 @@
 <div class="ag-tabbar-space"></div>
 @{ ViewData["Tab"] = "chats"; }
 <partial name="_UserTabBar" />
+
+<!-- My game usernames: tap a game to send its username in the chat, or copy it -->
+<div class="gp-bg" id="games-sheet">
+    <div class="gp" role="dialog" aria-modal="true" aria-labelledby="gp-title">
+        <div class="gp-head">
+            <span class="gp-ico"><i class="fas fa-gamepad"></i></span>
+            <div class="gp-ttl"><b id="gp-title">My game usernames</b><small>Tap a game to send it to us, or copy it</small></div>
+            <button type="button" id="gp-close" aria-label="Close" title="Close"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="gp-body" id="gp-list"></div>
+    </div>
+</div>
 
 <!-- Lightbox -->
 <div id="lightbox"><button type="button" class="lb-close" aria-label="Close photo"><i class="fas fa-times"></i></button><img alt="" /></div>
@@ -624,6 +659,70 @@
     window.addEventListener("popstate", () => { if (lbOpen) hideLightbox(); });
     lightbox.addEventListener("click", closeLightbox);          // tap anywhere, or the ×
     document.addEventListener("keydown", e => { if (e.key === "Escape") closeLightbox(); });
+
+    // ── My game usernames (🎮 next to the photo button) ───────────────────
+    // Lists the usernames the admin saved for this user. Tap a game to send
+    // "My Juwa username: …" in the chat; Copy puts the username on the clipboard.
+    // Like the photo viewer, it adds a history step so the phone's Back button closes it.
+    const gamesSheet = $("games-sheet"), gpList = $("gp-list");
+    let gamesOpen = false;
+    function gpEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function renderGames(games) {
+        gpList.innerHTML = "";
+        if (!games.length) {
+            gpList.append(gpEl("div", "gp-empty", "You don't have any game usernames yet. Ask us in the chat and we'll set them up for you."));
+            return;
+        }
+        games.forEach(g => {
+            const row = gpEl("div", "gp-row");
+            const pick = gpEl("button", "gp-pick");
+            pick.type = "button";
+            pick.title = "Send your " + g.game + " username to us";
+            pick.append(gpEl("b", null, g.game), gpEl("span", null, g.username), gpEl("span", "gp-send", "Tap to send in chat"));
+            pick.addEventListener("click", () => {
+                hideGames();
+                if (history.state && history.state.gamesSheet) history.back();
+                input.value = "My " + g.game + " username: " + g.username;
+                autoGrow();
+                updateSendButton();
+                send();
+            });
+            const copy = gpEl("button", "gp-copy");
+            copy.type = "button";
+            copy.setAttribute("aria-label", "Copy your " + g.game + " username");
+            copy.innerHTML = '<i class="fas fa-copy"></i> Copy';
+            copy.addEventListener("click", async () => {
+                const ok = await ChatActions.copy(g.username);
+                copy.classList.toggle("done", ok);
+                copy.innerHTML = ok ? '<i class="fas fa-check"></i> Copied' : '<i class="fas fa-copy"></i> Copy';
+                setTimeout(() => { copy.classList.remove("done"); copy.innerHTML = '<i class="fas fa-copy"></i> Copy'; }, 1500);
+            });
+            row.append(pick, copy);
+            gpList.append(row);
+        });
+    }
+    function openGames() {
+        gpList.innerHTML = '<div class="gp-empty">Loading…</div>';
+        gamesSheet.classList.add("open");
+        if (!gamesOpen) {
+            gamesOpen = true;
+            history.pushState(Object.assign({}, history.state, { gamesSheet: true }), "");
+        }
+        fetch("/Chat/MyGameUsernames", { cache: "no-store" })
+            .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+            .then(d => { if (gamesOpen) renderGames(d.games || []); })
+            .catch(() => { gpList.innerHTML = '<div class="gp-empty">Could not load your usernames. Close and try again.</div>'; });
+    }
+    function hideGames() { gamesSheet.classList.remove("open"); gamesOpen = false; }
+    function closeGames() {
+        if (!gamesOpen) return;
+        if (history.state && history.state.gamesSheet) history.back(); else hideGames();
+    }
+    $("games-btn").addEventListener("click", openGames);
+    $("gp-close").addEventListener("click", closeGames);
+    gamesSheet.addEventListener("click", e => { if (e.target === gamesSheet) closeGames(); });
+    window.addEventListener("popstate", () => { if (gamesOpen) hideGames(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && gamesOpen) closeGames(); });
 
     // ── Install as an app ────────────────────────────────────────────────
     let deferredPrompt;

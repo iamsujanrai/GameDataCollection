@@ -316,6 +316,20 @@ namespace GameDataCollection.Controllers
             return Json(new { id = message.Id, sentAtUtc = ChatReplies.Utc(message.SentAt), editCount = edits.Count, versions });
         }
 
+        // ── The signed-in user's own game usernames (🎮 button in their chat) ──
+        // Only their own, set by the admin; games with no username are left out.
+        [HttpGet]
+        public async Task<IActionResult> MyGameUsernames()
+        {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
+            var games = await _db.UserGameAccounts
+                .Where(a => a.UserId == userId)
+                .Join(_db.Games, a => a.GameId, g => g.Id, (a, g) => new { game = g.Name, username = a.Username })
+                .OrderBy(x => x.game)
+                .ToListAsync();
+            return Json(new { games });
+        }
+
         // ── Recent messages with the admin (JSON, for the mobile popup) ───
         [HttpGet]
         public async Task<IActionResult> Recent()
