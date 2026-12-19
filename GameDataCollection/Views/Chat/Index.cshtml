@@ -605,6 +605,7 @@
     // Opening a photo adds a history step, so the phone's Back button (or ×) closes the
     // photo and stays in the chat instead of leaving the page.
     const lightbox = $("lightbox");
+    ChatActions.addDownloadButton(lightbox);   // download button, top right
     let lbOpen = false;
     function openLightbox(src) {
         lightbox.querySelector("img").src = src;

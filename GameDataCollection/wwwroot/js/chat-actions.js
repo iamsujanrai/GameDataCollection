@@ -82,6 +82,45 @@ window.ChatActions = (function () {
         }
     }
 
+    // ── Download a photo (button in the photo viewer) ───────────────────────
+    // iPhone/iPad: the share sheet, whose "Save Image" puts it in Photos (a plain download
+    // would only land in the Files app). Everywhere else: a normal file download.
+    const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    function photoName(src, type) {
+        const n = new Date(), p = v => String(v).padStart(2, "0");
+        const m = /\.(jpe?g|png|gif|webp)(?:\?|$)/i.exec(src);
+        const ext = m ? m[1].toLowerCase().replace("jpeg", "jpg") : ((type || "").split("/")[1] || "jpg").replace("jpeg", "jpg");
+        return "aliya-lounge-photo-" + n.getFullYear() + p(n.getMonth() + 1) + p(n.getDate()) + "-" + p(n.getHours()) + p(n.getMinutes()) + "." + ext;
+    }
+    async function downloadImage(src) {
+        if (!src) return false;
+        let blob = null;
+        try {
+            const r = await fetch(src, { cache: "force-cache" });
+            if (r.ok) blob = await r.blob();
+        } catch (_) { }
+
+        if (blob && isIos && navigator.canShare) {
+            const file = new File([blob], photoName(src, blob.type), { type: blob.type || "image/jpeg" });
+            if (navigator.canShare({ files: [file] })) {
+                try { await navigator.share({ files: [file] }); return true; }
+                catch (e) { if (e && e.name === "AbortError") return false; }   // closed the share sheet
+            }
+        }
+
+        const a = document.createElement("a");
+        const url = blob ? URL.createObjectURL(blob) : src;
+        a.href = url;
+        a.download = photoName(src, blob && blob.type);
+        a.rel = "noopener";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        if (blob) setTimeout(() => URL.revokeObjectURL(url), 10000);
+        return true;
+    }
+
     // ── Press-and-hold menu (phones) ───────────────────────────────────────
     let menuBg = null;
     function closeMenu() { if (menuBg) menuBg.classList.remove("open"); }
@@ -216,5 +255,26 @@ window.ChatActions = (function () {
         };
     }
 
-    return { quote, jumpTo, edited, setEdited, updateQuotes, attach, composerBar, copy, timeText, snippet, canHover };
+    // Adds the download button to a photo viewer (top right; the × stays top left)
+    function addDownloadButton(viewer) {
+        if (!viewer || viewer.querySelector(".lb-download")) return;
+        const b = el("button", "lb-download");
+        b.type = "button";
+        b.title = isIos ? "Save photo" : "Download photo";
+        b.setAttribute("aria-label", b.title);
+        b.innerHTML = '<i class="fas fa-download"></i>';
+        b.addEventListener("click", async e => {
+            e.stopPropagation();   // tapping the viewer elsewhere closes it; this button doesn't
+            const img = viewer.querySelector("img");
+            if (!img || !img.src || b.disabled) return;
+            b.disabled = true;
+            b.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            const ok = await downloadImage(img.getAttribute("src"));
+            b.innerHTML = ok ? '<i class="fas fa-check"></i>' : '<i class="fas fa-download"></i>';
+            setTimeout(() => { b.innerHTML = '<i class="fas fa-download"></i>'; b.disabled = false; }, ok ? 1500 : 0);
+        });
+        viewer.appendChild(b);
+    }
+
+    return { quote, jumpTo, edited, setEdited, updateQuotes, attach, composerBar, copy, timeText, snippet, canHover, downloadImage, addDownloadButton };
 })();

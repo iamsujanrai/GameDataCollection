@@ -19,6 +19,16 @@
 .edited.link { cursor: pointer; }
 .edited.link:hover { text-decoration: underline; }
 
+/* Download button in the photo viewer (top right; the × close button is top left) */
+.lb-download {
+    position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 1;
+    width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer;
+    background: rgba(255, 255, 255, .16); color: #fff; font-size: 18px;
+    display: flex; align-items: center; justify-content: center;
+}
+.lb-download:hover { background: rgba(255, 255, 255, .28); }
+.lb-download:disabled { cursor: default; }
+
 /* Time shown under a message after tapping it */
 .msg-time { font-size: 11px; color: #65676b; margin: 2px 8px 0; animation: ca-fade .15s ease-out; }
 @keyframes ca-fade { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
