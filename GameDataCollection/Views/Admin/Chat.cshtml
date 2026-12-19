@@ -680,6 +680,7 @@
             });
             img.addEventListener("click", () => openLightbox(m.imagePath));
             b.appendChild(img);
+            ChatActions.addPhotoDownload(b, m.imagePath);   // download straight from the chat
             stack.appendChild(b);
         }
         if (m.message) {

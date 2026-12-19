@@ -28,6 +28,22 @@
     box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
 }
 .lb-download:hover { background: #c8102e; }
+
+/* Download button on each photo in the chat (top right of the photo) */
+.bubble.photo { position: relative; width: fit-content; max-width: 100%; }   /* hug the photo, so the button sits on it */
+.ph-dl {
+    position: absolute; top: 6px; right: 6px; z-index: 1;
+    width: 30px; height: 30px; border-radius: 50%; border: 0; cursor: pointer; padding: 0;
+    background: #e41e3f; color: #fff; font-size: 13px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+}
+.ph-dl:hover { background: #c8102e; }
+.ph-dl:disabled { cursor: default; }
+
+/* The × (back) button in the photo viewer matches: red (both chats' viewers have id="lightbox") */
+#lightbox .lb-close { background: #e41e3f; color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+#lightbox .lb-close:hover { background: #c8102e; }
 .lb-download:disabled { cursor: default; }
 
 /* Time shown under a message after tapping it */

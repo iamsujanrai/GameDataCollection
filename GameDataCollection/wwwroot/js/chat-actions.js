@@ -207,7 +207,7 @@ window.ChatActions = (function () {
         let timer = null, sx = 0, sy = 0;
         const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
         stack.addEventListener("touchstart", e => {
-            if (e.target.closest(".rq, .edited, a")) return;
+            if (e.target.closest(".rq, .edited, a, .ph-dl")) return;
             const t = e.touches[0]; sx = t.clientX; sy = t.clientY;
             cancel();
             timer = setTimeout(() => {
@@ -255,6 +255,26 @@ window.ChatActions = (function () {
         };
     }
 
+    // Small download button on a photo bubble in the chat itself (no need to open the photo first)
+    function addPhotoDownload(bubble, src) {
+        if (!bubble || !src || bubble.querySelector(".ph-dl")) return;
+        const b = el("button", "ph-dl");
+        b.type = "button";
+        b.title = isIos ? "Save photo" : "Download photo";
+        b.setAttribute("aria-label", b.title);
+        b.innerHTML = '<i class="fas fa-download"></i>';
+        b.addEventListener("click", async e => {
+            e.stopPropagation();   // don't open the photo viewer or show the time
+            if (b.disabled) return;
+            b.disabled = true;
+            b.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            const ok = await downloadImage(src);
+            b.innerHTML = ok ? '<i class="fas fa-check"></i>' : '<i class="fas fa-download"></i>';
+            setTimeout(() => { b.innerHTML = '<i class="fas fa-download"></i>'; b.disabled = false; }, ok ? 1500 : 0);
+        });
+        bubble.appendChild(b);
+    }
+
     // Adds the download button to a photo viewer (top right; the × stays top left)
     function addDownloadButton(viewer) {
         if (!viewer || viewer.querySelector(".lb-download")) return;
@@ -276,5 +296,5 @@ window.ChatActions = (function () {
         viewer.appendChild(b);
     }
 
-    return { quote, jumpTo, edited, setEdited, updateQuotes, attach, composerBar, copy, timeText, snippet, canHover, downloadImage, addDownloadButton };
+    return { quote, jumpTo, edited, setEdited, updateQuotes, attach, composerBar, copy, timeText, snippet, canHover, downloadImage, addDownloadButton, addPhotoDownload };
 })();
