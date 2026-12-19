@@ -34,6 +34,17 @@ namespace GameDataCollection.Services
             _log = log;
         }
 
+        /// <summary>
+        /// Forget who this method was already sent to, so the next mention replies straight away.
+        /// Called when the admin saves, switches or deletes it (e.g. after changing its words).
+        /// </summary>
+        public static void ForgetSent(int methodId)
+        {
+            var suffix = "|" + methodId;
+            foreach (var key in LastSent.Keys.Where(k => k.EndsWith(suffix, StringComparison.Ordinal)))
+                LastSent.TryRemove(key, out _);
+        }
+
         /// <summary>Default methods created the first time the admin opens Payment Methods.</summary>
         public static IEnumerable<PaymentMethod> Defaults() => new[]
         {

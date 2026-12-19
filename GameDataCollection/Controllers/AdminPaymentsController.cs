@@ -113,6 +113,7 @@ namespace GameDataCollection.Controllers
 
             if (m.Id == 0) _db.PaymentMethods.Add(m);
             await _db.SaveChangesAsync();
+            PaymentAutoReply.ForgetSent(m.Id);   // changed: the next mention replies right away
             _notyf.Success($"{m.Name} saved{(m.IsActive ? " — it's active" : " (inactive)")}.");
             return RedirectToAction(nameof(Index));
         }
@@ -131,6 +132,7 @@ namespace GameDataCollection.Controllers
             m.IsActive = !m.IsActive;
             m.UpdatedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync();
+            PaymentAutoReply.ForgetSent(m.Id);
             _notyf.Success($"{m.Name} is now {(m.IsActive ? "active" : "inactive")}.");
             return RedirectToAction(nameof(Index));
         }
@@ -143,6 +145,7 @@ namespace GameDataCollection.Controllers
             {
                 _db.PaymentMethods.Remove(m);
                 await _db.SaveChangesAsync();
+                PaymentAutoReply.ForgetSent(id);
                 _notyf.Success($"{m.Name} deleted.");
             }
             return RedirectToAction(nameof(Index));

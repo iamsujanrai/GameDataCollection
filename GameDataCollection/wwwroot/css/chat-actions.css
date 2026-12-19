@@ -23,10 +23,11 @@
 .lb-download {
     position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 1;
     width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer;
-    background: rgba(255, 255, 255, .16); color: #fff; font-size: 18px;
+    background: #e41e3f; color: #fff; font-size: 18px;
     display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
 }
-.lb-download:hover { background: rgba(255, 255, 255, .28); }
+.lb-download:hover { background: #c8102e; }
 .lb-download:disabled { cursor: default; }
 
 /* Time shown under a message after tapping it */
