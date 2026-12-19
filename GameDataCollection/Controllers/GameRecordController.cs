@@ -160,7 +160,7 @@ namespace GameDataCollection.Controllers
                 StateId=record.StateId,
                 CreatedDateTime=record.CreatedDateTime,
                 ExpiryDateTime=record.ExpiryDateTime,
-                Games=GetGames(),
+                Games=GetGames(record.GameId),
                 States=GetStates()
             };
             return gameRecordVm;
@@ -226,13 +226,17 @@ namespace GameDataCollection.Controllers
             })];
         }
 
-        private List<SelectListItem> GetGames()
+        // Active games only, plus the record's current game even if it was made inactive
+        private List<SelectListItem> GetGames(long? keepGameId = null)
         {
-            return [.. _context.Games.Select(g => new SelectListItem
-            {
-                Value = g.Id.ToString(),
-                Text = g.Name
-            })];
+            return [.. _context.Games
+                .Where(g => g.IsActive || g.Id == keepGameId)
+                .OrderBy(g => g.Name)
+                .Select(g => new SelectListItem
+                {
+                    Value = g.Id.ToString(),
+                    Text = g.IsActive ? g.Name : g.Name + " (inactive)"
+                })];
         }
         [HttpGet]
         [AllowAnonymous]

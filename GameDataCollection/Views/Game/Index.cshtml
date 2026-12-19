@@ -1,49 +1,91 @@
-﻿@model GameDataCollection.ViewModels.GameIndexViewModel;
+﻿@model GameDataCollection.ViewModels.GameIndexViewModel
+@{
+    ViewData["Title"] = "Game List";
+}
 
-<div class="card">
-    <div class="card-header">
-        <h3 class="card-title">Games</h3>
+<div class="card card-primary card-outline">
+    <div class="card-header d-flex flex-wrap align-items-center" style="gap:8px;">
+        <h3 class="card-title mr-auto"><i class="fas fa-gamepad mr-2"></i>Games</h3>
+        <a asp-action="Create" class="btn btn-sm btn-primary"><i class="fas fa-plus mr-1"></i> Add game</a>
     </div>
-    <!-- /.card-header -->
     <div class="card-body">
+        <p class="text-muted small mb-3">
+            <b>Inactive</b> games stay on existing player records but aren't offered when choosing a game.
+            A game that player records use can't be deleted — make it inactive instead.
+        </p>
         <table id="gamestbl" class="table table-bordered table-striped">
             <thead>
                 <tr>
                     <th>Name</th>
-                    <th>Action</th>
+                    <th>Status</th>
+                    <th>Player records</th>
+                    <th style="width:1%;white-space:nowrap;">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var item in Model.Games)
                 {
-                    <tr>
-                        <td>@item.Name</td>
-                        <td><a href="/Game/Delete?id=@item.Id"><i class="nav-icon fas fa-trash"></i> Delete</a></td>
+                    var used = Model.RecordCounts.TryGetValue(item.Id, out var n) ? n : 0;
+                    <tr style="@(item.IsActive ? "" : "opacity:.7;")">
+                        <td class="font-weight-bold">@item.Name</td>
+                        <td data-order="@(item.IsActive ? 0 : 1)">
+                            @if (item.IsActive)
+                            {
+                                <span class="badge badge-success"><i class="fas fa-check-circle"></i> Active</span>
+                            }
+                            else
+                            {
+                                <span class="badge badge-secondary"><i class="fas fa-pause-circle"></i> Inactive</span>
+                            }
+                        </td>
+                        <td data-order="@used">@used</td>
+                        <td style="white-space:nowrap;">
+                            <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-xs btn-warning"><i class="fas fa-edit"></i> Edit</a>
+                            <form asp-action="ToggleActive" asp-route-id="@item.Id" method="post" class="d-inline">
+                                @if (item.IsActive)
+                                {
+                                    <button type="submit" class="btn btn-xs btn-outline-secondary"><i class="fas fa-pause"></i> Make inactive</button>
+                                }
+                                else
+                                {
+                                    <button type="submit" class="btn btn-xs btn-success"><i class="fas fa-play"></i> Make active</button>
+                                }
+                            </form>
+                            @if (used == 0)
+                            {
+                                <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline"
+                                      onsubmit="return confirm('Delete @item.Name? This can\'t be undone.');">
+                                    <button type="submit" class="btn btn-xs btn-danger"><i class="fas fa-trash"></i> Delete</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-xs btn-danger" disabled
+                                        title="@used player record@(used == 1 ? " uses" : "s use") this game, so it can't be deleted. Make it inactive instead.">
+                                    <i class="fas fa-trash"></i> Delete
+                                </button>
+                            }
+                        </td>
                     </tr>
                 }
             </tbody>
-            <tfoot>
-                <tr>
-                    <th>Name</th>
-                    <th>Action</th>
-                </tr>
-            </tfoot>
         </table>
     </div>
-    <!-- /.card-body -->
 </div>
-<!-- /.card -->
+
 @section scripts {
     <script>
         $(function () {
             $('#gamestbl').DataTable({
                 "paging": true,
                 "lengthChange": false,
-                "searching": false,
+                "searching": true,
                 "ordering": true,
+                "order": [],
                 "info": true,
                 "autoWidth": false,
                 "responsive": true,
+                "columnDefs": [{ "orderable": false, "targets": 3 }]
             });
         });
     </script>

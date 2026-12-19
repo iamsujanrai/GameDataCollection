@@ -1,31 +1,31 @@
 ﻿@model GameDataCollection.ViewModels.GameViewModel
+@{
+    ViewData["Title"] = "Add Game";
+}
 
 <div class="row">
-    <!-- left column -->
     <div class="col-md-6">
-        <!-- general form elements -->
         <div class="card card-success">
             <div class="card-header">
-                <h3 class="card-title">Game Information</h3>
+                <h3 class="card-title"><i class="fas fa-plus mr-2"></i>Add game</h3>
             </div>
-            <!-- /.card-header -->
-            <!-- form start -->
-            <form role="form" asp-action="Create" method="post">
+            <form asp-action="Create" method="post">
                 <div class="card-body">
                     <div class="form-group">
                         <label asp-for="Name">Name</label>
-                        <input type="text" class="form-control" asp-for="Name" />
+                        <input type="text" class="form-control" asp-for="Name" maxlength="100" placeholder="e.g. Game Vault" />
                         <span asp-validation-for="Name" class="text-danger"></span>
                     </div>
+                    <div class="custom-control custom-switch">
+                        <input type="checkbox" class="custom-control-input" asp-for="IsActive" />
+                        <label class="custom-control-label" asp-for="IsActive"><strong>Active</strong> — offer it when choosing a game</label>
+                    </div>
                 </div>
-                <!-- /.card-body -->
-
-                <div class="card-footer">
-                    <button type="submit" class="btn btn-primary">Submit</button>
+                <div class="card-footer d-flex" style="gap:8px;">
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i> Add game</button>
+                    <a asp-action="Index" class="btn btn-default">Cancel</a>
                 </div>
             </form>
         </div>
-        <!-- /.card -->
     </div>
-    <!-- /.row -->
 </div>
