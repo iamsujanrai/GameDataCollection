@@ -29,6 +29,8 @@ namespace GameDataCollection.DbContext
             modelBuilder.Entity<Notification>().HasIndex(n => new { n.UserId, n.CreatedAt });
             modelBuilder.Entity<Notification>().HasIndex(n => n.PostId);
             modelBuilder.Entity<ChatMessageEdit>().HasIndex(e => e.MessageId);
+            modelBuilder.Entity<UserGameAccount>().HasIndex(a => new { a.UserId, a.GameId }).IsUnique();
+            modelBuilder.Entity<UserGameAccount>().HasIndex(a => a.GameId);
 
             foreach (var foreignKey in modelBuilder.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
             {
@@ -59,5 +61,6 @@ namespace GameDataCollection.DbContext
         public DbSet<Notification> Notifications { get; set; }
         public DbSet<ChatMessageEdit> ChatMessageEdits { get; set; }
         public DbSet<PaymentMethod> PaymentMethods { get; set; }
+        public DbSet<UserGameAccount> UserGameAccounts { get; set; }
     }
 }

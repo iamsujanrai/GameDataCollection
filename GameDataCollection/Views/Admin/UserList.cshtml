@@ -100,6 +100,10 @@
                                        class="btn btn-xs btn-info">
                                         <i class="fas fa-gift"></i> Grant Spins
                                     </a>
+                                    <a href="/AdminGameAccounts/Edit?userId=@user.Id&page=@Model.CurrentPage&search=@Uri.EscapeDataString(Model.Search ?? "")"
+                                       class="btn btn-xs btn-primary">
+                                        <i class="fas fa-gamepad"></i> Game usernames
+                                    </a>
                                     @if (showPoints)
                                     {
                                         <a href="/AdminPoints/GrantPoints?userId=@user.Id" class="btn btn-xs btn-warning">

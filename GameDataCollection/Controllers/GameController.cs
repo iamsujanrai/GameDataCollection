@@ -118,9 +118,12 @@ namespace GameDataCollection.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            // Users' usernames in this game go with it
+            var usernames = await _db.UserGameAccounts.Where(a => a.GameId == id).ToListAsync();
+            _db.UserGameAccounts.RemoveRange(usernames);
             _db.Games.Remove(game);
             await _db.SaveChangesAsync();
-            _notfy.Success($"{game.Name} deleted.");
+            _notfy.Success($"{game.Name} deleted{(usernames.Count > 0 ? $" (and {usernames.Count} saved username{(usernames.Count == 1 ? "" : "s")})" : "")}.");
             return RedirectToAction(nameof(Index));
         }
 

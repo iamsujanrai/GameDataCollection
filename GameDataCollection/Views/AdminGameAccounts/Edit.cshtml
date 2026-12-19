@@ -1,0 +1,54 @@
+@model List<GameDataCollection.Controllers.AdminGameAccountsController.Row>
+@{
+    var user = (GameDataCollection.Models.User)ViewBag.User;
+    var name = user.FullName ?? user.Email;
+    ViewData["Title"] = "Game usernames";
+}
+
+<div class="row">
+    <div class="col-lg-7">
+        <div class="card card-primary">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fas fa-gamepad mr-2"></i>Game usernames — @name</h3>
+            </div>
+            <form asp-action="Edit" method="post">
+                <input type="hidden" name="userId" value="@user.Id" />
+                <input type="hidden" name="page" value="@ViewBag.Page" />
+                <input type="hidden" name="search" value="@ViewBag.Search" />
+                <div class="card-body">
+                    <p class="text-muted small">
+                        @name's username in each game. Leave a box empty if they don't have one (emptying a box removes it).
+                        Only admins see these.
+                    </p>
+                    @if (!Model.Any())
+                    {
+                        <p class="text-muted">There are no active games. Add one on <a href="/Game/Index">Game List</a>.</p>
+                    }
+                    @for (var i = 0; i < Model.Count; i++)
+                    {
+                        var row = Model[i];
+                        <div class="form-group row mb-2">
+                            <label class="col-sm-4 col-form-label" for="u-@row.GameId">
+                                @row.Game
+                                @if (!row.GameActive)
+                                {
+                                    <span class="badge badge-secondary">inactive</span>
+                                }
+                            </label>
+                            <div class="col-sm-8">
+                                <input type="hidden" name="gameIds" value="@row.GameId" />
+                                <input type="text" class="form-control" id="u-@row.GameId" name="usernames" value="@row.Username"
+                                       maxlength="@GameDataCollection.Controllers.AdminGameAccountsController.MaxUsernameLength"
+                                       placeholder="No @row.Game username" autocomplete="off" spellcheck="false" />
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="card-footer d-flex" style="gap:8px;">
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i> Save</button>
+                    <a href="/Admin/UserList?page=@ViewBag.Page&search=@Uri.EscapeDataString((string?)ViewBag.Search ?? "")" class="btn btn-default">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

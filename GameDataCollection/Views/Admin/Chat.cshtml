@@ -261,6 +261,20 @@
         .eh-item.now .eh-head { color: var(--blue); font-weight: 600; }
 
         /* ── Referrals popup (next to Spins) ── */
+        .head-btn.games { background: #ede7ff; color: #5b2bd6; }
+        .head-btn.games:hover { background: #dfd5ff; }
+        .sheet-head .ico.games { background: #ede7ff; color: #5b2bd6; }
+        .ga-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f0f2f5; }
+        .ga-row:last-child { border-bottom: 0; }
+        .ga-name { width: 34%; min-width: 90px; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ga-name .badge-off { display: inline-block; font-size: 10px; font-weight: 600; color: var(--muted); background: #e4e6eb; border-radius: 8px; padding: 1px 6px; margin-left: 4px; vertical-align: middle; }
+        .ga-row input { flex: 1; min-width: 0; height: 36px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; outline: none; }
+        .ga-row input:focus { border-color: var(--blue); }
+        .ga-row input.changed { border-color: #f0a400; background: #fffaf0; }
+        .ga-send { width: 34px; height: 34px; border-radius: 50%; background: #e7f3ff; color: var(--blue); flex-shrink: 0; }
+        .ga-send:disabled { background: #f0f2f5; color: #bcc0c4; cursor: default; }
+        .ga-save { width: 100%; height: 42px; margin-top: 12px; border-radius: 10px; background: var(--blue); color: #fff; font-weight: 700; font-size: 15px; }
+        .ga-save:disabled { opacity: .6; cursor: default; }
         .head-btn.ref { background: #ffe8ec; color: #c0223b; }
         .head-btn.ref:hover { background: #ffd3db; }
         .sheet-head .ico.ref { background: #ffe8ec; color: #e0284a; }
@@ -289,7 +303,12 @@
             /* iPhones zoom the page into any text box under 16px; that zoom pushed the message box off screen */
             .composer textarea, .search input, .sp-chips input, .sp-grant .note { font-size: 16px; }
             .head-btn span { display: none; }          /* icon only on phones */
-            .head-btn { width: 36px; padding: 0; justify-content: center; }
+            .head-btn { width: 34px; height: 34px; padding: 0; justify-content: center; }
+            .chat-head { gap: 6px; padding: 10px 10px; }
+            /* Three header buttons leave little room for the name: "Not verified" becomes a small "!" here (full text on hover; the chat list still says it) */
+            .chat-head .vbadge.no { font-size: 0; width: 18px; height: 18px; padding: 0; border-radius: 50%; justify-content: center; }
+            .chat-head .vbadge.no::after { content: "!"; font-size: 12px; font-weight: 800; }
+            .ga-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
             .sheet-backdrop { align-items: flex-end; padding: 0; }
             .sheet { max-width: none; max-height: 92vh; max-height: 92dvh; border-radius: 16px 16px 0 0; }
             .sheet-body { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
@@ -334,6 +353,7 @@
                     <div class="sub" id="head-sub"></div>
                 </div>
                 <span class="conn-status" id="conn-status"></span>
+                <button type="button" class="head-btn games" id="games-btn" title="This user's username in each game" aria-label="Game usernames"><i class="fas fa-gamepad"></i><span>Games</span></button>
                 <button type="button" class="head-btn ref" id="ref-btn" title="Referral code and people they referred" aria-label="Referrals"><i class="fas fa-user-friends"></i><span>Referrals</span></button>
                 <button type="button" class="head-btn" id="spins-btn" title="Give spins and see spin results" aria-label="Spins"><i class="fas fa-dharmachakra"></i><span>Spins</span></button>
             </div>
@@ -415,6 +435,23 @@
         </div>
         <div class="sheet-body">
             <ul class="eh-list" id="eh-list"></ul>
+        </div>
+    </div>
+</div>
+
+<!-- Game usernames popup: this user's username in each game (admin only) -->
+<div class="sheet-backdrop" id="games-sheet">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ga-title">
+        <div class="sheet-head">
+            <div class="ico games"><i class="fas fa-gamepad"></i></div>
+            <div class="ttl"><b id="ga-title">Game usernames</b><small id="ga-name"></small></div>
+            <button type="button" id="ga-close" title="Close" aria-label="Close"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="sheet-body">
+            <p class="sp-empty" style="padding-top:0;">Their username in each game. Leave it empty if they don't have one. Only admins see these.</p>
+            <div id="ga-list"></div>
+            <button type="button" class="ga-save" id="ga-save" disabled>Save</button>
+            <div class="sp-msg" id="ga-msg"></div>
         </div>
     </div>
 </div>
@@ -884,7 +921,7 @@
         if (history.state && history.state.userId) history.back(); else { history.replaceState({}, "", location.pathname); closeChat(); }
     });
     window.addEventListener("popstate", e => {
-        if (lbOpen || spinOpen || refOpen) return;   // that Back closed a photo / the Spins or Referrals popup (handled below)
+        if (lbOpen || spinOpen || refOpen || gamesOpen) return;   // that Back closed a photo / a popup (handled below)
         const id = (e.state && e.state.userId) || new URLSearchParams(location.search).get("userId");
         if (id) openChat(id, false); else closeChat();
     });
@@ -1297,6 +1334,127 @@
             updateGiveButton();
         }
     });
+
+    // ── Game usernames popup ──────────────────────────────────────────────
+    // This user's username in each active game (plus inactive ones they already have).
+    // Save stores the changed boxes; the send button posts a saved username into the chat.
+    const gamesSheet = $("games-sheet"), gaList = $("ga-list"), gaSave = $("ga-save"), gaMsg = $("ga-msg");
+    let gamesOpen = false, gamesUserId = null, gamesToken = 0;
+
+    function gaChanged() { return [...gaList.querySelectorAll("input")].some(i => i.value.trim() !== i.dataset.saved); }
+    function gaUpdate() {
+        gaList.querySelectorAll(".ga-row").forEach(r => {
+            const i = r.querySelector("input");
+            i.classList.toggle("changed", i.value.trim() !== i.dataset.saved);
+            r.querySelector(".ga-send").disabled = !i.dataset.saved || i.value.trim() !== i.dataset.saved;
+        });
+        gaSave.disabled = !gaChanged();
+    }
+    function gaRender(games) {
+        gaList.innerHTML = "";
+        if (!games.length) { gaList.append(el("p", "sp-empty", "There are no active games. Add one on Admin → Game List.")); return; }
+        games.forEach(g => {
+            const row = el("div", "ga-row");
+            const nm = el("div", "ga-name", g.game);
+            nm.title = g.game;
+            if (!g.gameActive) nm.append(el("span", "badge-off", "inactive"));
+            const input = el("input");
+            input.type = "text";
+            input.maxLength = 100;
+            input.value = g.username || "";
+            input.dataset.saved = g.username || "";
+            input.dataset.gameId = g.gameId;
+            input.dataset.game = g.game;
+            input.placeholder = "No " + g.game + " username";
+            input.autocomplete = "off";
+            input.spellcheck = false;
+            input.addEventListener("input", gaUpdate);
+            input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); if (!gaSave.disabled) gaSave.click(); } });
+            const send = el("button", "ga-send");
+            send.type = "button";
+            send.title = "Send this username to them in the chat";
+            send.setAttribute("aria-label", "Send " + g.game + " username in the chat");
+            send.innerHTML = '<i class="fas fa-paper-plane"></i>';
+            send.addEventListener("click", async () => {
+                const userId = gamesUserId, name = input.dataset.saved;
+                if (!userId || !name) return;
+                send.disabled = true;
+                try {
+                    await conn.invoke("SendMessage", userId, "Your " + input.dataset.game + " username: " + name);
+                    gaMsg.className = "sp-msg ok"; gaMsg.textContent = "Sent your " + input.dataset.game + " username in the chat.";
+                } catch (_) {
+                    gaMsg.className = "sp-msg bad"; gaMsg.textContent = "Could not send. Check your connection.";
+                }
+                gaUpdate();
+            });
+            row.append(nm, input, send);
+            gaList.append(row);
+        });
+        gaUpdate();
+    }
+    function openGames() {
+        if (!currentId) return;
+        const info = convs.get(currentId) || users.get(currentId) || {};
+        gamesUserId = currentId;
+        const token = ++gamesToken;
+        $("ga-name").textContent = info.name || "";
+        gaList.innerHTML = '<p class="sp-empty">Loading…</p>';
+        gaSave.disabled = true;
+        gaMsg.className = "sp-msg"; gaMsg.textContent = "";
+        gamesSheet.classList.add("open");
+        if (!gamesOpen) {
+            gamesOpen = true;
+            history.pushState(Object.assign({}, history.state, { gamesSheet: true }), "");
+        }
+        fetch("/AdminGameAccounts/ForUser?userId=" + encodeURIComponent(gamesUserId), { cache: "no-store" })
+            .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+            .then(d => {
+                if (token !== gamesToken) return;
+                if (d.isAdmin) { gaList.innerHTML = '<p class="sp-warn">This is an admin account.</p>'; return; }
+                gaRender(d.games);
+            })
+            .catch(() => { if (token === gamesToken) gaList.innerHTML = '<p class="sp-empty">Could not load. Close and try again.</p>'; });
+    }
+    function hideGames() { gamesSheet.classList.remove("open"); gamesOpen = false; gamesUserId = null; gamesToken++; }
+    function closeGames() {
+        if (!gamesOpen) return;
+        if (gaChanged() && !confirm("Discard the usernames you haven't saved?")) return;
+        if (history.state && history.state.gamesSheet) history.back(); else hideGames();
+    }
+    gaSave.addEventListener("click", async () => {
+        const userId = gamesUserId;
+        if (!userId || gaSave.disabled) return;
+        const accounts = [...gaList.querySelectorAll("input")]
+            .filter(i => i.value.trim() !== i.dataset.saved)
+            .map(i => ({ gameId: Number(i.dataset.gameId), username: i.value.trim() }));
+        gaSave.disabled = true;
+        gaMsg.className = "sp-msg"; gaMsg.textContent = "";
+        try {
+            const r = await fetch("/AdminGameAccounts/Save", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "RequestVerificationToken": document.querySelector('input[name="__RequestVerificationToken"]').value
+                },
+                body: JSON.stringify({ userId, accounts })
+            });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(d.error || "Could not save. Try again.");
+            if (userId !== gamesUserId) return;
+            gaRender(d.games);
+            gaMsg.className = "sp-msg ok";
+            gaMsg.textContent = "Saved.";
+        } catch (err) {
+            gaMsg.className = "sp-msg bad";
+            gaMsg.textContent = err.message;
+            gaUpdate();
+        }
+    });
+    $("games-btn").addEventListener("click", openGames);
+    $("ga-close").addEventListener("click", closeGames);
+    gamesSheet.addEventListener("click", e => { if (e.target === gamesSheet) closeGames(); });
+    window.addEventListener("popstate", () => { if (gamesOpen) hideGames(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && gamesOpen) closeGames(); });
 
     // ── Referrals popup ───────────────────────────────────────────────────
     // Header shortcut next to Spins: the user's referral code, who referred them and
