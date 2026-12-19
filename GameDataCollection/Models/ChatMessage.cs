@@ -27,6 +27,9 @@ namespace GameDataCollection.Models
         /// <summary>When the admin last edited this message; the old text is kept in ChatMessageEdits.</summary>
         public DateTime? EditedAt { get; set; }
 
+        /// <summary>Sent automatically (payment-method reply), not typed by the admin.</summary>
+        public bool IsAutoReply { get; set; }
+
         [ForeignKey(nameof(SenderId))]
         public virtual User? Sender { get; set; }
 

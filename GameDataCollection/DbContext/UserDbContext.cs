@@ -58,5 +58,6 @@ namespace GameDataCollection.DbContext
         public DbSet<Post> Posts { get; set; }
         public DbSet<Notification> Notifications { get; set; }
         public DbSet<ChatMessageEdit> ChatMessageEdits { get; set; }
+        public DbSet<PaymentMethod> PaymentMethods { get; set; }
     }
 }

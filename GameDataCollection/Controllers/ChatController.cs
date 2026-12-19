@@ -79,7 +79,7 @@ namespace GameDataCollection.Controllers
             var page = await query
                 .OrderByDescending(m => m.Id)
                 .Take(MessagesPageSize + 1)
-                .Select(m => new { m.Id, m.SenderId, m.Message, m.ImagePath, m.SentAt, m.IsRead, m.ReplyToId, m.EditedAt })
+                .Select(m => new { m.Id, m.SenderId, m.Message, m.ImagePath, m.SentAt, m.IsRead, m.ReplyToId, m.EditedAt, m.IsAutoReply })
                 .ToListAsync();
             var hasMore = page.Count > MessagesPageSize;
             if (hasMore) page.RemoveAt(page.Count - 1);
@@ -97,6 +97,7 @@ namespace GameDataCollection.Controllers
                     imagePath = m.ImagePath,
                     sentAtUtc = DateTime.SpecifyKind(m.SentAt, DateTimeKind.Utc),
                     isRead = m.IsRead,
+                    isAutoReply = m.IsAutoReply,
                     editedAtUtc = ChatReplies.Utc(m.EditedAt),
                     replyTo = m.ReplyToId.HasValue && replies.TryGetValue(m.ReplyToId.Value, out var r) ? r : null
                 })
@@ -188,7 +189,7 @@ namespace GameDataCollection.Controllers
             var page = await query
                 .OrderByDescending(m => m.Id)
                 .Take(MessagesPageSize + 1)
-                .Select(m => new { m.Id, m.SenderId, m.Message, m.ImagePath, m.SentAt, m.IsRead, m.ReplyToId, m.EditedAt })
+                .Select(m => new { m.Id, m.SenderId, m.Message, m.ImagePath, m.SentAt, m.IsRead, m.ReplyToId, m.EditedAt, m.IsAutoReply })
                 .ToListAsync();
             var hasMore = page.Count > MessagesPageSize;
             if (hasMore) page.RemoveAt(page.Count - 1);
@@ -216,6 +217,7 @@ namespace GameDataCollection.Controllers
                     imagePath = m.ImagePath,
                     sentAtUtc = DateTime.SpecifyKind(m.SentAt, DateTimeKind.Utc),
                     isRead = m.IsRead,
+                    isAutoReply = m.IsAutoReply,
                     editedAtUtc = ChatReplies.Utc(m.EditedAt),
                     replyTo = m.ReplyToId.HasValue && replies.TryGetValue(m.ReplyToId.Value, out var r) ? r : null
                 })
@@ -273,6 +275,9 @@ namespace GameDataCollection.Controllers
 
             var sender = await _userManager.FindByIdAsync(userId);
             _push.QueueUserMessageToAdmin(adminId, userId, sender?.FullName ?? sender?.Email, chatMessage.Message);
+
+            // Mentions Chime / Venmo / Cash App …? Reply with that QR + link automatically
+            await HttpContext.RequestServices.GetRequiredService<PaymentAutoReply>().HandleAsync(userId, adminId, chatMessage.Message);
 
             return Json(payload);
         }

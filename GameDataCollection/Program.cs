@@ -54,6 +54,7 @@ builder.Services.AddScoped<IGameRecordService, GameRecordService>();
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<PushNotifier>();
 builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<PaymentAutoReply>();
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Account/Login";

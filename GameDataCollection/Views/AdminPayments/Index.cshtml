@@ -1,0 +1,93 @@
+@model List<GameDataCollection.Models.PaymentMethod>
+@using GameDataCollection.Services
+@{
+    ViewData["Title"] = "Payment Methods";
+}
+
+<div class="card card-primary card-outline">
+    <div class="card-header d-flex flex-wrap align-items-center" style="gap:8px;">
+        <h3 class="card-title mr-auto"><i class="fas fa-qrcode mr-2"></i>Payment methods</h3>
+        <a asp-action="Create" class="btn btn-sm btn-primary"><i class="fas fa-plus mr-1"></i> Add method</a>
+    </div>
+    <div class="card-body p-0">
+        <p class="text-muted small px-3 pt-3 mb-2">
+            When a user's chat message mentions an <b>active</b> method (for example "chime" or "cash app"),
+            the chat automatically replies with its link, note and QR code — even when you're offline.
+            The same method isn't sent again to the same user within @((int)PaymentAutoReply.RepeatAfter.TotalMinutes) minutes.
+        </p>
+        <ul class="list-group list-group-flush">
+            @foreach (var m in Model)
+            {
+                var ready = m.Link != null || m.Note != null || m.QrImagePath != null;
+                <li class="list-group-item d-flex align-items-start" style="gap:12px;@(m.IsActive ? "" : "opacity:.75;")">
+                    @if (!string.IsNullOrEmpty(m.QrImagePath))
+                    {
+                        <a href="@m.QrImagePath" target="_blank" rel="noopener" class="flex-shrink-0" title="Open QR code">
+                            <img src="@m.QrImagePath" alt="@m.Name QR code" class="rounded border bg-white" style="width:72px;height:72px;object-fit:contain;" />
+                        </a>
+                    }
+                    else
+                    {
+                        <div class="flex-shrink-0 rounded border d-flex align-items-center justify-content-center text-muted" style="width:72px;height:72px;font-size:26px;" title="No QR code yet">
+                            <i class="fas fa-qrcode"></i>
+                        </div>
+                    }
+                    <div class="flex-grow-1" style="min-width:0;">
+                        <div class="mb-1 d-flex flex-wrap align-items-center" style="gap:6px;">
+                            <b style="font-size:16px;">@m.Name</b>
+                            @if (m.IsActive)
+                            {
+                                <span class="badge badge-success"><i class="fas fa-check-circle"></i> Active</span>
+                            }
+                            else
+                            {
+                                <span class="badge badge-secondary"><i class="fas fa-pause-circle"></i> Inactive</span>
+                            }
+                            @if (!ready)
+                            {
+                                <span class="badge badge-warning">Not set up</span>
+                            }
+                        </div>
+                        <div class="small text-muted text-truncate">
+                            <i class="fas fa-link mr-1"></i>@(m.Link ?? "No link")
+                        </div>
+                        @if (!string.IsNullOrEmpty(m.Note))
+                        {
+                            <div class="small text-muted text-truncate"><i class="fas fa-sticky-note mr-1"></i>@m.Note</div>
+                        }
+                        <div class="small text-muted">
+                            <i class="fas fa-comment-dots mr-1"></i>Replies when a message says:
+                            @foreach (var k in PaymentAutoReply.SplitKeywords(m.Keywords ?? m.Name))
+                            {
+                                <span class="badge badge-light border">@k</span>
+                            }
+                        </div>
+                        <div class="mt-2">
+                            <form asp-action="ToggleActive" asp-route-id="@m.Id" method="post" class="d-inline">
+                                @if (m.IsActive)
+                                {
+                                    <button type="submit" class="btn btn-xs btn-outline-secondary"><i class="fas fa-pause"></i> Make inactive</button>
+                                }
+                                else
+                                {
+                                    <button type="submit" class="btn btn-xs btn-success"><i class="fas fa-play"></i> Make active</button>
+                                }
+                            </form>
+                            <a asp-action="Edit" asp-route-id="@m.Id" class="btn btn-xs btn-warning"><i class="fas fa-edit"></i> Edit</a>
+                            <form asp-action="Delete" asp-route-id="@m.Id" method="post" class="d-inline"
+                                  onsubmit="return confirm('Delete @m.Name? Users mentioning it will no longer get an automatic reply.');">
+                                <button type="submit" class="btn btn-xs btn-danger"><i class="fas fa-trash"></i> Delete</button>
+                            </form>
+                        </div>
+                    </div>
+                </li>
+            }
+            @if (!Model.Any())
+            {
+                <li class="list-group-item text-center text-muted py-5">
+                    No payment methods. <a asp-action="Create">Add one</a>.
+                </li>
+            }
+        </ul>
+    </div>
+</div>

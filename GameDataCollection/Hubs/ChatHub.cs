@@ -66,6 +66,10 @@ namespace GameDataCollection.Hubs
             await Clients.User(receiverId).SendAsync("NewMessageNotification");
 
             await NotifyAsync(chatMessage);
+
+            // A user mentioning Chime / Venmo / Cash App … gets that QR + link automatically
+            if (!Context.User!.IsInRole(Roles.Admin))
+                await Context.GetHttpContext()!.RequestServices.GetRequiredService<PaymentAutoReply>().HandleAsync(senderId, receiverId, message);
         }
 
         /// <summary>
