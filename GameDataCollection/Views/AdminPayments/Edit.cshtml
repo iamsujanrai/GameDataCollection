@@ -45,9 +45,16 @@
                     </div>
 
                     <div class="form-group">
+                        <label asp-for="TagName"><strong>Tag name</strong> <span class="text-muted small">(optional)</span></label>
+                        <input asp-for="TagName" class="form-control" maxlength="100" placeholder="e.g. $AliyaLounge or @@Aliya-Lounge" />
+                        <small class="form-text text-muted">Sent to the user as "@(string.IsNullOrEmpty(Model.Name) ? "Chime" : Model.Name) tag: …" so they know who to pay.</small>
+                        <span asp-validation-for="TagName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="form-group">
                         <label asp-for="Link"><strong>Link</strong> <span class="text-muted small">(optional)</span></label>
                         <input asp-for="Link" class="form-control" maxlength="500" placeholder="e.g. https://cash.app/$AliyaLounge" />
-                        <small class="form-text text-muted">Sent as a clickable link. You can also put a $cashtag or @@username here.</small>
+                        <small class="form-text text-muted">Sent as a clickable link.</small>
                         <span asp-validation-for="Link" class="text-danger small"></span>
                     </div>
 

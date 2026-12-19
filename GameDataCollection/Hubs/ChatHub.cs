@@ -67,9 +67,13 @@ namespace GameDataCollection.Hubs
 
             await NotifyAsync(chatMessage);
 
-            // A user mentioning Chime / Venmo / Cash App … gets that QR + link automatically
-            if (!Context.User!.IsInRole(Roles.Admin))
-                await Context.GetHttpContext()!.RequestServices.GetRequiredService<PaymentAutoReply>().HandleAsync(senderId, receiverId, message);
+            // A message mentioning Chime / Venmo / Cash App … (or its tag) sends the user that QR + link
+            // automatically — whether the user or the admin wrote it
+            var autoReply = Context.GetHttpContext()!.RequestServices.GetRequiredService<PaymentAutoReply>();
+            if (Context.User!.IsInRole(Roles.Admin))
+                await autoReply.HandleAsync(receiverId, senderId, message, fromAdmin: true);
+            else
+                await autoReply.HandleAsync(senderId, receiverId, message);
         }
 
         /// <summary>

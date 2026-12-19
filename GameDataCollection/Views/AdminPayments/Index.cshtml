@@ -12,13 +12,14 @@
     <div class="card-body p-0">
         <p class="text-muted small px-3 pt-3 mb-2">
             When a user's chat message mentions an <b>active</b> method (for example "chime" or "cash app"),
-            the chat automatically replies with its link, note and QR code — even when you're offline.
+            the chat automatically replies with its tag name, link, note and QR code — even when you're offline.
             The same method isn't sent again to the same user within @((int)PaymentAutoReply.RepeatAfter.TotalMinutes) minutes.
+            When <b>you</b> type one of its words (or its tag) in a chat, it's sent to that user straight away.
         </p>
         <ul class="list-group list-group-flush">
             @foreach (var m in Model)
             {
-                var ready = m.Link != null || m.Note != null || m.QrImagePath != null;
+                var ready = m.TagName != null || m.Link != null || m.Note != null || m.QrImagePath != null;
                 <li class="list-group-item d-flex align-items-start" style="gap:12px;@(m.IsActive ? "" : "opacity:.75;")">
                     @if (!string.IsNullOrEmpty(m.QrImagePath))
                     {
@@ -48,6 +49,10 @@
                                 <span class="badge badge-warning">Not set up</span>
                             }
                         </div>
+                        @if (!string.IsNullOrEmpty(m.TagName))
+                        {
+                            <div class="small text-truncate"><i class="fas fa-tag mr-1 text-muted"></i><b>@m.TagName</b></div>
+                        }
                         <div class="small text-muted text-truncate">
                             <i class="fas fa-link mr-1"></i>@(m.Link ?? "No link")
                         </div>

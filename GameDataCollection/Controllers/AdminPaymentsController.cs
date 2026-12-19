@@ -58,7 +58,7 @@ namespace GameDataCollection.Controllers
             if (m == null) return NotFound();
             return View(new PaymentMethodViewModel
             {
-                Id = m.Id, Name = m.Name, Keywords = m.Keywords, Link = m.Link, Note = m.Note,
+                Id = m.Id, Name = m.Name, Keywords = m.Keywords, TagName = m.TagName, Link = m.Link, Note = m.Note,
                 QrImagePath = m.QrImagePath, IsActive = m.IsActive, SortOrder = m.SortOrder
             });
         }
@@ -67,6 +67,7 @@ namespace GameDataCollection.Controllers
         public async Task<IActionResult> Save(PaymentMethodViewModel vm)
         {
             vm.Name = vm.Name?.Trim() ?? "";
+            vm.TagName = string.IsNullOrWhiteSpace(vm.TagName) ? null : vm.TagName.Trim();
             vm.Link = string.IsNullOrWhiteSpace(vm.Link) ? null : vm.Link.Trim();
             vm.Note = string.IsNullOrWhiteSpace(vm.Note) ? null : vm.Note.Trim();
             vm.Keywords = string.Join(", ", PaymentAutoReply.SplitKeywords(vm.Keywords));
@@ -90,8 +91,8 @@ namespace GameDataCollection.Controllers
             }
 
             var willHaveQr = (vm.Qr != null && vm.Qr.Length > 0) || (!vm.RemoveQr && vm.QrImagePath != null);
-            if (vm.IsActive && vm.Link == null && vm.Note == null && !willHaveQr)
-                ModelState.AddModelError(string.Empty, "Add a QR image, a link or a note before turning it on — otherwise there's nothing to send.");
+            if (vm.IsActive && vm.TagName == null && vm.Link == null && vm.Note == null && !willHaveQr)
+                ModelState.AddModelError(string.Empty, "Add a tag name, QR image, link or note before turning it on — otherwise there's nothing to send.");
 
             if (!ModelState.IsValid)
                 return View("Edit", vm);
@@ -99,6 +100,7 @@ namespace GameDataCollection.Controllers
             m ??= new PaymentMethod();
             m.Name = vm.Name;
             m.Keywords = vm.Keywords;
+            m.TagName = vm.TagName;
             m.Link = vm.Link;
             m.Note = vm.Note;
             m.IsActive = vm.IsActive;
@@ -124,9 +126,9 @@ namespace GameDataCollection.Controllers
         {
             var m = await _db.PaymentMethods.FindAsync(id);
             if (m == null) return NotFound();
-            if (!m.IsActive && m.Link == null && m.Note == null && m.QrImagePath == null)
+            if (!m.IsActive && m.TagName == null && m.Link == null && m.Note == null && m.QrImagePath == null)
             {
-                _notyf.Warning($"Add a QR image or a link to {m.Name} first.");
+                _notyf.Warning($"Add a tag name, QR image or link to {m.Name} first.");
                 return RedirectToAction(nameof(Edit), new { id });
             }
             m.IsActive = !m.IsActive;

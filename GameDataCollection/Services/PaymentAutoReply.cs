@@ -65,14 +65,18 @@ namespace GameDataCollection.Services
             return Regex.IsMatch(text, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(200));
         }
 
-        /// <summary>Call after a user's message to the admin is saved. Never throws.</summary>
-        public async Task HandleAsync(string userId, string adminId, string? text)
+        /// <summary>
+        /// Call after a chat message between a user and the admin is saved. Never throws.
+        /// fromAdmin: the admin wrote it (e.g. "send me on chime") — the method is sent to the user
+        /// every time, without the no-repeat wait.
+        /// </summary>
+        public async Task HandleAsync(string userId, string adminId, string? text, bool fromAdmin = false)
         {
             if (string.IsNullOrWhiteSpace(text)) return;
             try
             {
                 var methods = await _db.PaymentMethods
-                    .Where(p => p.IsActive && (p.Link != null || p.QrImagePath != null || p.Note != null))
+                    .Where(p => p.IsActive && (p.TagName != null || p.Link != null || p.QrImagePath != null || p.Note != null))
                     .OrderBy(p => p.SortOrder).ThenBy(p => p.Name)
                     .ToListAsync();
 
@@ -80,14 +84,16 @@ namespace GameDataCollection.Services
                 {
                     var words = SplitKeywords(m.Keywords);
                     if (words.Count == 0) words.Add(m.Name);
+                    if (!string.IsNullOrWhiteSpace(m.TagName)) words.Add(m.TagName.Trim());
                     if (!words.Any(w => Mentions(text, w))) continue;
 
                     var key = userId + "|" + m.Id;
                     var now = DateTime.UtcNow;
-                    if (LastSent.TryGetValue(key, out var last) && now - last < RepeatAfter) continue;
+                    if (!fromAdmin && LastSent.TryGetValue(key, out var last) && now - last < RepeatAfter) continue;
                     LastSent[key] = now;
 
                     var lines = new List<string> { $"Here's our {m.Name} 👇" };
+                    if (!string.IsNullOrWhiteSpace(m.TagName)) lines.Add($"{m.Name} tag: {m.TagName.Trim()}");
                     if (!string.IsNullOrWhiteSpace(m.Link)) lines.Add(m.Link.Trim());
                     if (!string.IsNullOrWhiteSpace(m.Note)) lines.Add(m.Note.Trim());
                     await SendAsync(adminId, userId, string.Join("\n", lines), null);

@@ -13,6 +13,10 @@ namespace GameDataCollection.ViewModels
         [Display(Name = "Words that trigger the reply")]
         public string? Keywords { get; set; }
 
+        [StringLength(100)]
+        [Display(Name = "Tag name")]
+        public string? TagName { get; set; }
+
         [StringLength(500)]
         public string? Link { get; set; }
 

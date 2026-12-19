@@ -18,6 +18,10 @@ namespace GameDataCollection.Models
         [MaxLength(300)]
         public string? Keywords { get; set; }
 
+        /// <summary>The account's tag/handle sent to the user, e.g. $AliyaLounge or @Aliya-Lounge.</summary>
+        [MaxLength(100)]
+        public string? TagName { get; set; }
+
         /// <summary>Payment link, e.g. https://cash.app/$AliyaLounge</summary>
         [MaxLength(500)]
         public string? Link { get; set; }
