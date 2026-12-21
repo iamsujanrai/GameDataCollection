@@ -11,10 +11,11 @@
     </div>
     <div class="card-body p-0">
         <p class="text-muted small px-3 pt-3 mb-2">
-            When a user's chat message mentions an <b>active</b> method (for example "chime" or "cash app"),
+            When a user's chat message is <b>just</b> one of an <b>active</b> method's words (for example "chime" or "cash app"),
             the chat automatically replies with its tag name, link, note and QR code — even when you're offline.
+            A sentence like "can I have chime" doesn't trigger it.
             The same method isn't sent again to the same user within @((int)PaymentAutoReply.RepeatAfter.TotalMinutes) minutes.
-            When <b>you</b> type one of its words (or its tag) in a chat, it's sent to that user straight away.
+            When <b>you</b> send just one of its words (or its tag) in a chat, it's sent to that user straight away.
         </p>
         <ul class="list-group list-group-flush">
             @foreach (var m in Model)

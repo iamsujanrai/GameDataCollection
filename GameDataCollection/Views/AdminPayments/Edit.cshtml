@@ -67,7 +67,7 @@
                     <div class="form-group">
                         <label asp-for="Keywords"><strong>Words that trigger the reply</strong></label>
                         <input asp-for="Keywords" class="form-control" maxlength="300" placeholder="e.g. cash app, cashapp" />
-                        <small class="form-text text-muted">Separate with commas. Capital letters don't matter, and "cash app" also matches "cashapp" and "cash-app". Empty = the name.</small>
+                        <small class="form-text text-muted">Separate with commas. The message has to be just that word ("chime" works, "can I have chime" doesn't). Capital letters don't matter, and "cash app" also matches "cashapp" and "cash-app". Empty = the name.</small>
                         <span asp-validation-for="Keywords" class="text-danger small"></span>
                     </div>
 
@@ -79,7 +79,7 @@
 
                     <div class="custom-control custom-switch">
                         <input type="checkbox" class="custom-control-input" asp-for="IsActive" />
-                        <label class="custom-control-label" asp-for="IsActive"><strong>Active</strong> — reply automatically when a user mentions it</label>
+                        <label class="custom-control-label" asp-for="IsActive"><strong>Active</strong> — reply automatically when a user sends one of its words</label>
                     </div>
                 </div>
                 <div class="card-footer d-flex" style="gap:8px;">

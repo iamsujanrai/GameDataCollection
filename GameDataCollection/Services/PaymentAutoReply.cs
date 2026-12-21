@@ -57,11 +57,17 @@ namespace GameDataCollection.Services
             (keywords ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Where(k => k.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-        /// <summary>Does the text mention this keyword as a whole word? ("cash app" also matches "cashapp" / "cash-app")</summary>
-        public static bool Mentions(string text, string keyword)
+        /// <summary>
+        /// Is the whole message just this keyword? "chime", "Chime?", "chime 🙏" → yes; "can I have chime" → no.
+        /// Spaces, punctuation and emoji around it are ignored, and "cash app" also matches "cashapp" / "cash-app".
+        /// </summary>
+        public static bool IsOnly(string text, string keyword)
         {
             var parts = keyword.Split(new[] { ' ', '-', '_' }, StringSplitOptions.RemoveEmptyEntries).Select(Regex.Escape);
-            var pattern = @"(?<![\p{L}\p{N}])" + string.Join(@"[\s\-_]*", parts) + @"(?![\p{L}\p{N}])";
+            if (!parts.Any()) return false;
+            // around it: spaces, punctuation, symbols and emoji (surrogate pairs, variation selectors, joiners)
+            const string Around = @"[\s\p{P}\p{S}\p{Cs}\p{Mn}\p{Cf}]*";
+            var pattern = "^" + Around + string.Join(@"[\s\-_]*", parts) + Around + "$";
             return Regex.IsMatch(text, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(200));
         }
 
@@ -85,7 +91,7 @@ namespace GameDataCollection.Services
                     var words = SplitKeywords(m.Keywords);
                     if (words.Count == 0) words.Add(m.Name);
                     if (!string.IsNullOrWhiteSpace(m.TagName)) words.Add(m.TagName.Trim());
-                    if (!words.Any(w => Mentions(text, w))) continue;
+                    if (!words.Any(w => IsOnly(text, w))) continue;
 
                     var key = userId + "|" + m.Id;
                     var now = DateTime.UtcNow;
