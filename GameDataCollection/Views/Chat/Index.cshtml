@@ -68,6 +68,8 @@
         .head-btn:hover { background: #f0f2f5; }
 
         #chat-push-bar { padding: 8px 10px 0; flex-shrink: 0; }
+        .install-slot { flex-shrink: 0; }
+        .install-slot .ia-wrap { padding: 8px 10px 0; }
 
         /* ── Messages ── */
         .messages {
@@ -192,12 +194,14 @@
         <h1>Aliya Lounge Chat Room</h1>
         <small>Typically replies within minutes</small>
     </div>
-    <button class="head-btn" id="install-btn" title="Install app" aria-label="Install app"><i class="fas fa-download"></i></button>
 </header>
 
 <!-- Turn on phone notifications -->
 @Html.AntiForgeryToken()
 <div id="chat-push-bar" style="display:none;"></div>
+
+<!-- Add the app to the home screen (install-app.js) -->
+<div data-install="banner" class="install-slot" hidden></div>
 
 <!-- Messages -->
 <main class="messages" id="messages"></main>
@@ -786,22 +790,6 @@
     window.addEventListener("popstate", () => { if (gamesOpen) hideGames(); });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && gamesOpen) closeGames(); });
 
-    // ── Install as an app ────────────────────────────────────────────────
-    let deferredPrompt;
-    const installBtn = $("install-btn");
-    window.addEventListener("beforeinstallprompt", e => {
-        e.preventDefault();
-        deferredPrompt = e;
-        installBtn.style.display = "inline-flex";
-    });
-    installBtn.addEventListener("click", async () => {
-        if (!deferredPrompt) return;
-        deferredPrompt.prompt();
-        const { outcome } = await deferredPrompt.userChoice;
-        deferredPrompt = null;
-        if (outcome === "accepted") installBtn.style.display = "none";
-    });
-
     updateSendButton();
 })();
 </script>
@@ -813,5 +801,6 @@
 </script>
 <script src="~/js/chat-push.js" asp-append-version="true"></script>
 <script>ChatPush.mount(document.getElementById("chat-push-bar"));</script>
+<script src="~/js/install-app.js" asp-append-version="true"></script>
 </body>
 </html>
