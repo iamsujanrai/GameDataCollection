@@ -2,7 +2,7 @@
 //  - Android / desktop Chrome, Edge, Samsung Internet: the browser's own install prompt (beforeinstallprompt).
 //  - iPhone / iPad: there is no prompt, so a sheet shows the Share → "Add to Home Screen" steps.
 // Markup hooks:
-//  <div data-install="banner"></div>        dismissible card, shown only when installing is possible
+//  <div data-install="banner"></div>        dismissible card: always on phones, on computers only when the browser can install
 //  <button data-install="row" hidden>…</button>  always-available entry (e.g. Profile), shown unless already installed
 // Nothing shows when the page is already running as the installed app.
 (function () {
@@ -15,9 +15,10 @@
     var iosChrome = isIOS && /CriOS/.test(ua);
     var deferred = null;
     var justInstalled = false;
+    var alreadyOnPhone = false;   // Android Chrome: the app is installed (seen via getInstalledRelatedApps)
 
     function installed() {
-        return justInstalled || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+        return justInstalled || alreadyOnPhone || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
             window.navigator.standalone === true;
     }
 
@@ -47,6 +48,14 @@
         closeSheet();
         toast("Aliya Lounge was added to your home screen");
     });
+
+    // Android Chrome can tell us the app is already on the home screen (manifest "related_applications"),
+    // so the always-on Android card doesn't keep asking people who installed it.
+    if (navigator.getInstalledRelatedApps) {
+        navigator.getInstalledRelatedApps().then(function (apps) {
+            if (apps && apps.length) { alreadyOnPhone = true; render(); }
+        }).catch(function () { });
+    }
 
     // A service worker makes the site installable on more browsers (and already handles push).
     if ("serviceWorker" in navigator) {
@@ -117,6 +126,11 @@
                 'Scroll down and tap ' + ic(ADD_SVG) + ' <b>Add to Home Screen</b>',
                 'Tap <b>Add</b> at the top right'];
         }
+        if (isAndroid && inAppBrowser) {
+            return ['Tap the menu ' + ic(DOTS_SVG) + ' and choose <b>Open in Chrome</b> (or <b>Open in browser</b>)',
+                'In Chrome, tap the menu ' + ic(DOTS_SVG) + ' (top right)',
+                'Tap <b>Install app</b> or <b>Add to Home screen</b>, then <b>Install</b>'];
+        }
         return ['Open the browser menu ' + ic(DOTS_SVG) + ' (top right)',
             'Tap <b>Install app</b> or <b>Add to Home screen</b>',
             'Tap <b>Install</b> / <b>Add</b> to confirm'];
@@ -176,8 +190,9 @@
             }
         });
 
-        // The banner only appears when we can actually help: a real prompt, or iPhone steps.
-        var offer = !done && !dismissedRecently() && (deferred || isIOS);
+        // Phones always get the card (Android: Chrome's prompt when it's ready, else the menu steps);
+        // computers only when the browser itself offers installing.
+        var offer = !done && !dismissedRecently() && (deferred || isIOS || isAndroid);
         document.querySelectorAll('[data-install="banner"]').forEach(function (el) {
             if (!offer) { el.innerHTML = ""; el.hidden = true; return; }
             if (el.firstChild) { el.hidden = false; return; }
@@ -187,7 +202,7 @@
                 '<div class="ia-wrap"><div class="ia-banner">' +
                 '<img src="/icons/icon-192.png" alt="" />' +
                 '<div class="ia-txt"><b>Get the Aliya Lounge app</b><small>Add it to your home screen for one-tap access</small></div>' +
-                '<button type="button" class="ia-go">' + (deferred ? "Install" : "Add") + "</button>" +
+                '<button type="button" class="ia-go">' + (isIOS ? "Add" : "Install") + "</button>" +
                 '<button type="button" class="ia-x" aria-label="Not now">&times;</button>' +
                 "</div></div>";
             el.querySelector(".ia-go").addEventListener("click", install);
