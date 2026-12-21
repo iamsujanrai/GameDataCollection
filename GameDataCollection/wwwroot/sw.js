@@ -22,7 +22,7 @@ self.addEventListener('push', function (event) {
         }
         return self.registration.showNotification(data.title || 'New message', {
             body: data.body || '',
-            icon: '/dist/img/AdminLTELogo.png',
+            icon: '/icons/icon-192.png',
             badge: '/dist/img/AdminLTELogo.png',
             tag: url,              // one notification per chat; a new message replaces the old one
             renotify: true,

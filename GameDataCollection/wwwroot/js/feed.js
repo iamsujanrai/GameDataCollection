@@ -44,7 +44,11 @@
         a.id = "post-" + p.id;
 
         var head = el("div", "post-head");
-        head.appendChild(el("div", "avatar", "AL"));
+        var av = head.appendChild(el("div", "avatar"));
+        var logo = av.appendChild(el("img"));
+        logo.src = "/icons/logo-256.png";
+        logo.alt = "Aliya Lounge";
+        logo.style.cssText = "width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block";
         var who = el("div", "who");
         who.appendChild(el("b", null, "Aliya Lounge"));
         var small = el("small");

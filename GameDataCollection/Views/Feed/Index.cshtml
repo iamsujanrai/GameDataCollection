@@ -16,27 +16,28 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Aliya Lounge" />
     <link rel="manifest" href="/manifest.json" />
-    <link rel="apple-touch-icon" href="/dist/img/AdminLTELogo.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Home - Aliya Lounge</title>
     <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
     <link rel="stylesheet" href="~/css/feed.css" asp-append-version="true" />
 </head>
 <body>
 <header class="feed-head">
-    <div class="logo">AL</div>
+    <div class="logo"><img src="/icons/logo-256.png" alt="Aliya Lounge" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" /></div>
     <h1>Home</h1>
     <a class="head-btn" href="/Notifications" aria-label="Notifications"><i class="fas fa-bell"></i></a>
 </header>
 
 <main class="feed-scroll" id="feed-scroll">
     <button class="new-pill" id="new-pill" type="button" hidden><i class="fas fa-arrow-up"></i> New posts</button>
+    <div data-install="banner" hidden></div>
 
     <div class="wrap" id="posts">
         @foreach (var p in Model)
         {
             <article class="post@(p.IsOffer ? " offer" : "")" id="post-@p.Id">
                 <div class="post-head">
-                    <div class="avatar">AL</div>
+                    <div class="avatar"><img src="/icons/logo-256.png" alt="Aliya Lounge" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" /></div>
                     <div class="who">
                         <b>Aliya Lounge</b>
                         <small><span class="ago" data-utc="@Utc(p.CreatedAt)"></span>@if (p.IsPinned) {<span> · <i class="fas fa-thumbtack"></i> Pinned</span>}</small>
@@ -80,6 +81,7 @@
 <script src="~/js/chat-links.js" asp-append-version="true"></script>
 <script src="~/js/pull-refresh.js" asp-append-version="true"></script>
 <script src="~/js/feed.js" asp-append-version="true"></script>
+<script src="~/js/install-app.js" asp-append-version="true"></script>
 <script>
     Feed.initHome();
     PullRefresh.attach(document.querySelector(".feed-head"), { always: true });

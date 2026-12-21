@@ -17,7 +17,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Aliya Lounge" />
     <link rel="manifest" href="/manifest.json" />
-    <link rel="apple-touch-icon" href="/dist/img/AdminLTELogo.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Profile - Aliya Lounge</title>
     <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
     <style>
@@ -287,6 +287,10 @@
     <!-- Settings -->
     <div class="label">Settings</div>
     <div class="card">
+        <button class="item" type="button" data-install="row" hidden>
+            <span class="ico" style="background:linear-gradient(135deg,#0084ff,#a033ff)"><i class="fas fa-mobile-alt"></i></span>
+            <span class="txt"><b>Add to home screen</b><small>Install Aliya Lounge on your phone</small></span><i class="fas fa-chevron-right chev"></i>
+        </button>
         <a class="item" href="/UserDashboard/ChangePassword">
             <span class="ico" style="background:#65676b"><i class="fas fa-key"></i></span>
             <span class="txt"><b>Change password</b></span><i class="fas fa-chevron-right chev"></i>
@@ -304,6 +308,7 @@
 
 <div class="ag-tabbar-space"></div>
 <partial name="_UserTabBar" />
+<script src="~/js/install-app.js" asp-append-version="true"></script>
 
 <script>
     // Dates come from the server in UTC; show them in the phone's own time zone

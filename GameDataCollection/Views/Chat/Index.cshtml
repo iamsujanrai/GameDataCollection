@@ -14,7 +14,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Aliya Lounge" />
     <link rel="manifest" href="/manifest.json" />
-    <link rel="apple-touch-icon" href="/dist/img/AdminLTELogo.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Aliya Lounge Chat Room</title>
     <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
     <link rel="stylesheet" href="~/css/chat-actions.css" asp-append-version="true" />
@@ -185,7 +185,7 @@
 <!-- Header -->
 <header class="chat-header">
     <div class="head-avatar">
-        <div class="avatar">AL</div>
+        <div class="avatar"><img src="/icons/logo-256.png" alt="Aliya Lounge" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" /></div>
         <span class="online-dot"></span>
     </div>
     <div class="head-info">
@@ -286,7 +286,7 @@
         if (!mine) {
             const face = document.createElement("div");
             face.className = "face";
-            face.innerHTML = '<div class="avatar sm">AL</div>';
+            face.innerHTML = '<div class="avatar sm"><img src="/icons/logo-256.png" alt="Aliya Lounge" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" /></div>';
             row.appendChild(face);
         }
 
@@ -397,7 +397,7 @@
     topEl.className = "history-top";
     const intro = document.createElement("div");
     intro.className = "intro";
-    intro.innerHTML = '<div class="avatar">AL</div><h2>Aliya Lounge Chat Room</h2><p>Message us any time — we usually reply within minutes.</p>';
+    intro.innerHTML = '<div class="avatar"><img src="/icons/logo-256.png" alt="Aliya Lounge" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" /></div><h2>Aliya Lounge Chat Room</h2><p>Message us any time — we usually reply within minutes.</p>';
     intro.style.display = "none";
     messagesEl.append(topEl, intro);
 
