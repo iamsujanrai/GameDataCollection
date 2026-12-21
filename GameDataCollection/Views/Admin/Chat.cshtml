@@ -927,12 +927,81 @@
     });
 
     // ── Live connection ──────────────────────────────────────────────────
-    const conn = new signalR.HubConnectionBuilder().withUrl("/chatHub").withAutomaticReconnect().build();
+    // Phones drop this connection when the screen locks or you switch apps. It keeps retrying for as
+    // long as the page is open (the default gave up after ~40 s), reconnects straight away when the
+    // page is back on screen or the network returns, and then fetches whatever arrived meanwhile.
+    const conn = new signalR.HubConnectionBuilder().withUrl("/chatHub")
+        .withAutomaticReconnect({ nextRetryDelayInMilliseconds: ctx => ctx.previousRetryCount < 4 ? [0, 2000, 5000, 10000][ctx.previousRetryCount] : 15000 })
+        .build();
 
     function setConn(text, bad) { connStatus.textContent = text; connStatus.classList.toggle("bad", !!bad); updateSendState(); }
     conn.onreconnecting(() => setConn("Reconnecting…", true));
-    conn.onreconnected(() => setConn(""));
-    conn.onclose(() => setConn("Offline — refresh the page", true));
+    conn.onreconnected(() => { setConn(""); catchUp(); });
+    conn.onclose(() => { setConn("Reconnecting…", true); scheduleStart(5000); });
+
+    let everConnected = false, startTimer = null;
+    function scheduleStart(ms) { clearTimeout(startTimer); startTimer = setTimeout(startConn, ms); }
+    function startConn() {
+        clearTimeout(startTimer);
+        if (conn.state !== signalR.HubConnectionState.Disconnected) return;
+        conn.start()
+            .then(() => { setConn(""); if (everConnected) catchUp(); everConnected = true; })
+            .catch(() => { setConn("Offline — retrying…", true); scheduleStart(10000); });
+    }
+    function wakeUp() {
+        if (conn.state === signalR.HubConnectionState.Disconnected) startConn();
+        else if (connected()) catchUp();   // the connection may have missed messages while asleep
+    }
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") wakeUp(); });
+    window.addEventListener("online", wakeUp);
+    window.addEventListener("pageshow", e => { if (e.persisted) wakeUp(); });
+
+    // Messages that arrived while disconnected: refresh the chat list, and add the open chat's new messages
+    let catchingUp = false;
+    async function catchUp() {
+        if (catchingUp) return;
+        catchingUp = true;
+        try {
+            const r = await fetch("/Chat/AdminConversations", { cache: "no-store" });
+            if (r.ok) {
+                const data = await r.json();
+                for (const s of data.conversations) {
+                    const c = convs.get(s.userId) || { userId: s.userId };
+                    Object.assign(c, {
+                        name: s.name, email: s.email, verified: s.verified,
+                        lastText: s.lastIsImage ? null : s.lastMessage, lastIsImage: s.lastIsImage,
+                        lastFromAdmin: s.lastFromAdmin, lastAt: new Date(s.lastAtUtc), lastId: s.lastId,
+                        unread: s.userId === currentId ? 0 : s.unread
+                    });
+                    convs.set(s.userId, c);
+                }
+            }
+            const id = currentId;
+            const ids = [...messagesEl.querySelectorAll(".row[data-id]")].map(row => Number(row.dataset.id));
+            const loadedEmpty = !!messagesEl.querySelector(".placeholder");
+            if (id && (ids.length || loadedEmpty)) {   // not while the chat is still loading
+                const after = ids.length ? Math.max(...ids) : 0;
+                const r2 = await fetch("/Chat/AdminMessages?userId=" + encodeURIComponent(id) + "&afterId=" + after, { cache: "no-store" });
+                if (r2.ok && id === currentId) {
+                    const data2 = await r2.json();
+                    if (data2.hasMore) openChat(id, false);   // missed a lot: just reload this chat
+                    else {
+                        const fresh = data2.messages.filter(m => !messagesEl.querySelector('.row[data-id="' + m.id + '"]'));
+                        if (fresh.length) {
+                            const stick = nearBottom;
+                            fresh.forEach(addMessage);
+                            if (stick) scrollToEnd();
+                            if (fresh.some(m => m.senderId !== adminId)) markReadIfVisible(id);
+                        }
+                    }
+                }
+            }
+            renderList();
+        } catch (_) {
+        } finally {
+            catchingUp = false;
+        }
+    }
 
     conn.on("ReceiveMessage", function (msg) {
         const otherId = msg.senderId === adminId ? msg.receiverId : msg.senderId;
@@ -946,20 +1015,25 @@
             c = { userId: otherId, name: u.name, email: u.email, unread: 0 };
             convs.set(otherId, c);
         }
-        c.lastId = msg.id;
-        c.lastText = msg.message || null;
-        c.lastIsImage = !msg.message && !!msg.imagePath;
-        c.lastFromAdmin = !fromUser;
-        c.lastAt = msgDate(msg);
+        // A catch-up after a reconnect may already have shown/counted this one
+        const already = !!(msg.id && c.lastId && msg.id <= c.lastId);
+        if (!already) {
+            c.lastId = msg.id;
+            c.lastText = msg.message || null;
+            c.lastIsImage = !msg.message && !!msg.imagePath;
+            c.lastFromAdmin = !fromUser;
+            c.lastAt = msgDate(msg);
+        }
 
         if (otherId === currentId) {
+            if (msg.id && messagesEl.querySelector('.row[data-id="' + msg.id + '"]')) return;
             const empty = messagesEl.querySelector(".placeholder");
             if (empty) empty.remove();
             const stick = nearBottom || !fromUser;
             addMessage(msg);
             if (stick) scrollToEnd();
             if (fromUser) markReadIfVisible(otherId);
-        } else if (fromUser) {
+        } else if (fromUser && !already) {
             c.unread = (c.unread || 0) + 1;
         }
         renderList();
@@ -996,7 +1070,7 @@
     });
 
     setConn("Connecting…");
-    conn.start().then(() => setConn("")).catch(() => setConn("Offline — refresh the page", true));
+    startConn();
 
     // ── Sending ──────────────────────────────────────────────────────────
     function connected() { return conn.state === signalR.HubConnectionState.Connected; }

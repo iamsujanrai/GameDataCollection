@@ -445,9 +445,11 @@
 
     // First page: the latest 10 messages
     topEl.textContent = "Loading…";
+    let firstPageLoaded = false;   // the reconnect catch-up waits for it
     fetch("/Chat/UserMessages")
         .then(r => { if (!r.ok) throw new Error(); return r.json(); })
         .then(data => {
+            firstPageLoaded = true;
             hasMore = data.hasMore;
             oldestId = data.messages.length ? data.messages[0].id : null;
             appendMessages(data.messages);
@@ -459,16 +461,68 @@
         .catch(() => { topEl.textContent = "Could not load messages. Pull down or refresh to try again."; });
 
     // ── Live replies from the admin ──────────────────────────────────────
-    const conn = new signalR.HubConnectionBuilder().withUrl("/chatHub").withAutomaticReconnect().build();
+    // Phones drop this connection when the screen locks or the app is in the background. It keeps
+    // retrying for as long as the page is open (the default gave up after ~40 s), reconnects straight
+    // away when the page is back on screen or the network returns, then fetches what arrived meanwhile.
+    const conn = new signalR.HubConnectionBuilder().withUrl("/chatHub")
+        .withAutomaticReconnect({ nextRetryDelayInMilliseconds: ctx => ctx.previousRetryCount < 4 ? [0, 2000, 5000, 10000][ctx.previousRetryCount] : 15000 })
+        .build();
     conn.on("ReceiveMessage", function (msg) {
         if (msg.senderId !== adminId) return;     // our own messages are added when sent
+        if (msg.id && messagesEl.querySelector('.row[data-id="' + msg.id + '"]')) return;   // a catch-up already showed it
         if (window.MessageSound) MessageSound.play();
         const stick = nearBottom;
         appendMessages([msg]);
         if (stick) scrollToEnd();
         markReadIfVisible();
     });
-    conn.start().catch(() => { });
+    conn.onreconnected(() => catchUp());
+    conn.onclose(() => scheduleStart(5000));
+
+    let everConnected = false, startTimer = null;
+    function scheduleStart(ms) { clearTimeout(startTimer); startTimer = setTimeout(startConn, ms); }
+    function startConn() {
+        clearTimeout(startTimer);
+        if (conn.state !== signalR.HubConnectionState.Disconnected) return;
+        conn.start()
+            .then(() => { if (everConnected) catchUp(); everConnected = true; })
+            .catch(() => scheduleStart(10000));
+    }
+    function wakeUp() {
+        if (conn.state === signalR.HubConnectionState.Disconnected) startConn();
+        else if (conn.state === signalR.HubConnectionState.Connected) catchUp();   // may have missed messages while asleep
+    }
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") wakeUp(); });
+    window.addEventListener("online", wakeUp);
+    window.addEventListener("pageshow", e => { if (e.persisted) wakeUp(); });
+    startConn();
+
+    // Messages that arrived while disconnected
+    let catchingUp = false;
+    async function catchUp() {
+        if (catchingUp || sending || !firstPageLoaded) return;   // sending: our own message isn't numbered yet
+        catchingUp = true;
+        try {
+            const ids = [...messagesEl.querySelectorAll(".row[data-id]")].map(row => Number(row.dataset.id));
+            const after = ids.length ? Math.max(...ids) : 0;
+            const r = await fetch("/Chat/UserMessages?afterId=" + after, { cache: "no-store" });
+            if (!r.ok) return;
+            const data = await r.json();
+            if (data.hasMore && !input.value.trim()) { location.reload(); return; }   // missed a lot: start fresh
+            const fresh = data.messages.filter(m => !messagesEl.querySelector('.row[data-id="' + m.id + '"]'));
+            if (!fresh.length) return;
+            const stick = nearBottom;
+            appendMessages(fresh);
+            if (stick) scrollToEnd();
+            if (fresh.some(m => m.senderId === adminId)) {
+                if (window.MessageSound) MessageSound.play();
+                markReadIfVisible();
+            }
+        } catch (_) {
+        } finally {
+            catchingUp = false;
+        }
+    }
 
     // Only tell the admin "Seen" when the chat is actually on screen
     let unreadWhileHidden = false;

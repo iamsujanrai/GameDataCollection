@@ -62,8 +62,10 @@ namespace GameDataCollection.Controllers
 
         // ── The user's messages with the admin, 10 at a time (JSON) ───────
         // No beforeId gives the latest 10; beforeId gives the 10 before that message.
+        // afterId (catching up after the live connection dropped) gives the messages after that one,
+        // oldest first, up to CatchUpMax; hasMore then means there are even more — reload instead.
         [HttpGet]
-        public async Task<IActionResult> UserMessages(long? beforeId = null)
+        public async Task<IActionResult> UserMessages(long? beforeId = null, long? afterId = null)
         {
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
             var admins = await _userManager.GetUsersInRoleAsync("Admin");
@@ -75,15 +77,18 @@ namespace GameDataCollection.Controllers
                             (m.SenderId == adminId && m.ReceiverId == userId));
             if (beforeId != null)
                 query = query.Where(m => m.Id < beforeId);
+            var newer = afterId != null;
+            if (newer)
+                query = query.Where(m => m.Id > afterId);
 
-            var page = await query
-                .OrderByDescending(m => m.Id)
-                .Take(MessagesPageSize + 1)
+            var take = newer ? CatchUpMax : MessagesPageSize;
+            var page = await (newer ? query.OrderBy(m => m.Id) : query.OrderByDescending(m => m.Id))
+                .Take(take + 1)
                 .Select(m => new { m.Id, m.SenderId, m.Message, m.ImagePath, m.SentAt, m.IsRead, m.ReplyToId, m.EditedAt, m.IsAutoReply })
                 .ToListAsync();
-            var hasMore = page.Count > MessagesPageSize;
+            var hasMore = page.Count > take;
             if (hasMore) page.RemoveAt(page.Count - 1);
-            page.Reverse();   // oldest first
+            if (!newer) page.Reverse();   // oldest first
             var replies = await ChatReplies.PreviewsAsync(_db, page.Select(m => m.ReplyToId));
 
             return Json(new
@@ -110,7 +115,32 @@ namespace GameDataCollection.Controllers
         public async Task<IActionResult> AdminChat(string? userId = null)
         {
             var adminId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
+            var (conversations, users) = await AdminConversationsAsync(adminId);
 
+            return View("~/Views/Admin/Chat.cshtml", new AdminChatViewModel
+            {
+                AdminId = adminId,
+                SelectedUserId = userId,
+                Conversations = conversations,
+                Users = users,
+                BonusToday = await MonthlyBonus.DueTodayAsync(_userManager, _db)
+            });
+        }
+
+        // ── The admin's conversation list (JSON) ──────────────────────────
+        // The admin chat re-reads it after its live connection comes back, so chats that got
+        // messages while it was disconnected (phone asleep, network change) move up with their unread count.
+        [HttpGet]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> AdminConversations()
+        {
+            var adminId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
+            var (conversations, _) = await AdminConversationsAsync(adminId);
+            return Json(new { conversations });
+        }
+
+        private async Task<(List<ChatConversationSummary> Conversations, List<ChatUserSummary> Users)> AdminConversationsAsync(string adminId)
+        {
             // Latest message of every conversation the admin is in
             var lastIds = await _db.ChatMessages
                 .Where(m => m.SenderId == adminId || m.ReceiverId == adminId)
@@ -159,23 +189,17 @@ namespace GameDataCollection.Controllers
                 .OrderByDescending(c => c.LastAtUtc)
                 .ToList();
 
-            return View("~/Views/Admin/Chat.cshtml", new AdminChatViewModel
-            {
-                AdminId = adminId,
-                SelectedUserId = userId,
-                Conversations = conversations,
-                Users = users,
-                BonusToday = await MonthlyBonus.DueTodayAsync(_userManager, _db)
-            });
+            return (conversations, users);
         }
 
         // ── One conversation's messages (JSON, for the admin chat) ────────
         // Pages of 10, newest first: no beforeId gives the latest 10; beforeId gives the 10 before that message.
         private const int MessagesPageSize = 10;
+        private const int CatchUpMax = 100;
 
         [HttpGet]
         [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> AdminMessages(string userId, long? beforeId = null)
+        public async Task<IActionResult> AdminMessages(string userId, long? beforeId = null, long? afterId = null)
         {
             var adminId = User.FindFirst(ClaimTypes.NameIdentifier)!.Value;
 
@@ -184,20 +208,24 @@ namespace GameDataCollection.Controllers
                             (m.SenderId == userId && m.ReceiverId == adminId));
             if (beforeId != null)
                 query = query.Where(m => m.Id < beforeId);
+            var newer = afterId != null;   // catching up after the live connection dropped (see UserMessages)
+            if (newer)
+                query = query.Where(m => m.Id > afterId);
 
-            // One extra row tells us whether there are older messages still to load
-            var page = await query
-                .OrderByDescending(m => m.Id)
-                .Take(MessagesPageSize + 1)
+            // One extra row tells us whether there are more messages still to load
+            var take = newer ? CatchUpMax : MessagesPageSize;
+            var page = await (newer ? query.OrderBy(m => m.Id) : query.OrderByDescending(m => m.Id))
+                .Take(take + 1)
                 .Select(m => new { m.Id, m.SenderId, m.Message, m.ImagePath, m.SentAt, m.IsRead, m.ReplyToId, m.EditedAt, m.IsAutoReply })
                 .ToListAsync();
-            var hasMore = page.Count > MessagesPageSize;
+            var hasMore = page.Count > take;
             if (hasMore) page.RemoveAt(page.Count - 1);
-            page.Reverse();   // oldest first
+            if (!newer) page.Reverse();   // oldest first
             var replies = await ChatReplies.PreviewsAsync(_db, page.Select(m => m.ReplyToId));
 
             // Opening the conversation reads all of the user's messages, loaded or not
-            if (beforeId == null)
+            // (a catch-up doesn't: the page marks them read itself when the chat is on screen)
+            if (beforeId == null && !newer)
             {
                 var read = await _db.ChatMessages
                     .Where(m => m.SenderId == userId && m.ReceiverId == adminId && !m.IsRead)
