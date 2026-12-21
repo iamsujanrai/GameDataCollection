@@ -559,8 +559,9 @@
     function cancelReply() { replyTo = null; composeBar.hide(); }
     input.addEventListener("keydown", e => { if (e.key === "Escape" && replyTo) { e.preventDefault(); cancelReply(); } });
 
+    // Resolves true once the server has the message, false if it wasn't sent
     async function send() {
-        if (sending) return;
+        if (sending) return false;
         const text = input.value.trim() || (pendingPhoto ? "" : "👍");
         const photo = pendingPhoto;
         const reply = replyTo;
@@ -590,6 +591,7 @@
             }
             try { const sent = await r.json(); if (sent && sent.id) row.dataset.id = sent.id; } catch { }   // now it can be replied to
             row.classList.remove("pending");
+            return true;
         } catch (err) {
             if (reply) showReply(reply);   // put the reply back too, so sending again keeps it
             row.classList.remove("pending");
@@ -605,6 +607,7 @@
             if (photo) { pendingPhoto = photo; pendingEl.querySelector("img").src = photo; pendingEl.style.display = ""; }
             autoGrow();
             showError(err && err.message ? err.message : "Could not send. Check your connection and try again.");
+            return false;
         } finally {
             sending = false;
             updateSendButton();
@@ -662,7 +665,8 @@
 
     // ── My game usernames (🎮 next to the photo button) ───────────────────
     // Lists the usernames the admin saved for this user. Tap a game to send
-    // "My Juwa username: …" in the chat; Copy puts the username on the clipboard.
+    // "My Juwa username 👇" and then the username on its own (easy to copy);
+    // Copy puts the username on the clipboard.
     // Like the photo viewer, it adds a history step so the phone's Back button closes it.
     const gamesSheet = $("games-sheet"), gpList = $("gp-list");
     let gamesOpen = false;
@@ -679,13 +683,17 @@
             pick.type = "button";
             pick.title = "Send your " + g.game + " username to us";
             pick.append(gpEl("b", null, g.game), gpEl("span", null, g.username), gpEl("span", "gp-send", "Tap to send in chat"));
-            pick.addEventListener("click", () => {
+            pick.addEventListener("click", async () => {
+                if (sending) return;
                 hideGames();
                 if (history.state && history.state.gamesSheet) history.back();
-                input.value = "My " + g.game + " username: " + g.username;
+                input.value = "My " + g.game + " username 👇";
                 autoGrow();
                 updateSendButton();
-                send();
+                if (await send()) {
+                    input.value = g.username;
+                    await send();
+                }
             });
             const copy = gpEl("button", "gp-copy");
             copy.type = "button";

@@ -1380,7 +1380,9 @@
                 if (!userId || !name) return;
                 send.disabled = true;
                 try {
-                    await conn.invoke("SendMessage", userId, "Your " + input.dataset.game + " username: " + name);
+                    // Two messages, like the payment reply: the heading, then the username on its own (easy to copy)
+                    await conn.invoke("SendMessage", userId, "Here's your " + input.dataset.game + " username 👇");
+                    await conn.invoke("SendMessage", userId, name);
                     gaMsg.className = "sp-msg ok"; gaMsg.textContent = "Sent your " + input.dataset.game + " username in the chat.";
                 } catch (_) {
                     gaMsg.className = "sp-msg bad"; gaMsg.textContent = "Could not send. Check your connection.";
