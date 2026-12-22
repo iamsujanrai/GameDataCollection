@@ -1285,34 +1285,42 @@
         return li;
     }
 
-    // "Mark given" on a spin win: tap once the prize has been handed over; tap again to undo
-    function givenButton(s) {
+    // "Mark given" toggle: tap once the prize/bonus has been handed over; tap again to undo.
+    // url gets the POST fields (plus the anti-forgery token); onSaved(d) refreshes the counts.
+    function givenToggle(given, givenAtUtc, url, fields, onSaved, onError) {
         const b = el("button", "sp-given");
         b.type = "button";
-        const show = given => {
-            b.classList.toggle("on", given);
-            b.innerHTML = given ? '<i class="fas fa-check"></i> Given' : "Mark given";
-            b.title = given ? "Given" + (s.givenAtUtc ? " " + when(s.givenAtUtc) : "") + " — tap to undo" : "Tap when you've given this prize";
+        const show = (on, at) => {
+            b.classList.toggle("on", on);
+            b.innerHTML = on ? '<i class="fas fa-check"></i> Given' : "Mark given";
+            b.title = on ? "Given" + (at ? " " + when(at) : "") + " — tap to undo" : "Tap when you've given it";
         };
-        show(s.given);
-        b.addEventListener("click", async () => {
+        show(given, givenAtUtc);
+        b.addEventListener("click", async e => {
+            e.stopPropagation();   // rows that open a chat shouldn't open it from this button
             const next = !b.classList.contains("on");
             b.disabled = true;
             try {
-                const r = await fetch("/AdminSpin/MarkGiven", { method: "POST", body: new URLSearchParams({
-                    id: String(s.id), given: String(next),
+                const r = await fetch(url, { method: "POST", body: new URLSearchParams(Object.assign({}, fields, {
+                    given: String(next),
                     __RequestVerificationToken: document.querySelector('input[name="__RequestVerificationToken"]').value
-                }) });
+                })) });
                 const d = await r.json().catch(() => ({}));
                 if (!r.ok) throw new Error(d.error || "Could not save. Try again.");
-                s.given = d.given; s.givenAtUtc = d.givenAtUtc;
-                show(d.given);
-                loadSpins(true);   // refresh "N not given yet"
-            } catch (e) {
-                spMsg.className = "sp-msg bad"; spMsg.textContent = e.message || "Could not save. Try again.";
+                show(d.given, d.givenAtUtc || d.bonusGivenUtc);
+                if (onSaved) onSaved(d);
+            } catch (err) {
+                if (onError) onError(err.message || "Could not save. Try again."); else alert(err.message || "Could not save. Try again.");
             } finally { b.disabled = false; }
         });
         return b;
+    }
+
+    // Spin win: "Mark given"
+    function givenButton(s) {
+        return givenToggle(s.given, s.givenAtUtc, "/AdminSpin/MarkGiven", { id: String(s.id) },
+            () => loadSpins(true),   // refresh "N not given yet"
+            msg => { spMsg.className = "sp-msg bad"; spMsg.textContent = msg; });
     }
 
     function spinCount() { const n = parseInt(spN.value, 10); return isNaN(n) ? 0 : n; }
@@ -1630,8 +1638,16 @@
                 const list = $("rf-list");
                 list.innerHTML = "";
                 if (!d.referred.length) list.append(el("li", "sp-empty", "Nobody has signed up with their code yet."));
-                d.referred.forEach(p => list.append(personItem(p, p.verified ? "Verified" : "Not verified", p.verified ? "ok" : "")));
-                $("rf-count-note").textContent = d.total ? d.total + (d.total === 1 ? " person" : " people") : "";
+                d.referred.forEach(p => {
+                    const li = personItem(p);
+                    li.querySelector(".txt small").textContent = joinedText(p.joinedUtc) + " · " + (p.verified ? "verified" : "not verified");
+                    // Their referral bonus for bringing in this person
+                    li.append(givenToggle(p.bonusGiven, p.bonusGivenUtc, "/AdminReferral/MarkBonusGiven", { userId: p.userId },
+                        () => loadRefs()));
+                    list.append(li);
+                });
+                $("rf-count-note").textContent = d.total ? d.total + (d.total === 1 ? " person" : " people")
+                    + (d.bonusPending ? " · " + d.bonusPending + " bonus not given" : " · all bonuses given") : "";
 
                 const site = $("rf-site");
                 site.innerHTML = "";

@@ -12,17 +12,23 @@ namespace GameDataCollection.Services
     /// Referrals, kept as Identity user claims (AspNetUserClaims) so no new database column is needed:
     ///   referral_code — the user's own code to share (e.g. "K7QM2X"), made the first time it's needed
     ///   referred_by   — the Id of the user whose code was entered at sign-up
+    ///   referral_bonus_given — on the referred user: when the admin marked the referrer's bonus for them as given (UTC, ISO)
     /// </summary>
     public static class Referrals
     {
         public const string CodeClaim = "referral_code";
         public const string ReferredByClaim = "referred_by";
+        public const string BonusGivenClaim = "referral_bonus_given";
 
         // No 0/O or 1/I/L, so a code read out loud or copied by hand still works
         private const string Alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
         private const int CodeLength = 6;
 
-        public record Person(string UserId, string Name, DateTime? JoinedUtc);
+        /// <param name="BonusGivenUtc">For referred people: when the referral bonus was marked given (null = not yet).</param>
+        public record Person(string UserId, string Name, DateTime? JoinedUtc, DateTime? BonusGivenUtc = null)
+        {
+            public bool BonusGiven => BonusGivenUtc.HasValue;
+        }
 
         /// <summary>The user's referral code, made and saved the first time.</summary>
         public static async Task<string> GetOrCreateCodeAsync(UserManager<User> users, UserDbContext db, User user)
@@ -98,24 +104,51 @@ namespace GameDataCollection.Services
             var people = await db.Users.Where(u => ids.Contains(u.Id))
                 .Select(u => new { u.Id, u.FullName, u.Email })
                 .ToListAsync();
-            var joined = await db.UserClaims
-                .Where(c => c.ClaimType == AccountCreatedDate.ClaimType && ids.Contains(c.UserId))
-                .Select(c => new { c.UserId, c.ClaimValue })
+            var dates = await db.UserClaims
+                .Where(c => (c.ClaimType == AccountCreatedDate.ClaimType || c.ClaimType == BonusGivenClaim) && ids.Contains(c.UserId))
+                .Select(c => new { c.UserId, c.ClaimType, c.ClaimValue })
                 .ToListAsync();
 
-            DateTime? JoinedUtc(string id)
-            {
-                var v = joined.FirstOrDefault(j => j.UserId == id)?.ClaimValue;
-                return v != null && DateTime.TryParse(v, CultureInfo.InvariantCulture,
-                    DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var d)
-                    ? DateTime.SpecifyKind(d, DateTimeKind.Utc) : null;
-            }
+            DateTime? DateOf(string id, string type) =>
+                ParseUtc(dates.FirstOrDefault(j => j.UserId == id && j.ClaimType == type)?.ClaimValue);
 
             return people
-                .Select(p => new Person(p.Id, DisplayName(p.FullName, p.Email), JoinedUtc(p.Id)))
+                .Select(p => new Person(p.Id, DisplayName(p.FullName, p.Email),
+                    DateOf(p.Id, AccountCreatedDate.ClaimType), DateOf(p.Id, BonusGivenClaim)))
                 .OrderByDescending(p => p.JoinedUtc ?? DateTime.MinValue)
                 .ToList();
         }
+
+        /// <summary>
+        /// Marks (or un-marks) the referral bonus for this referred user as given.
+        /// Returns when it was marked, or null when un-marked.
+        /// </summary>
+        public static async Task<DateTime?> SetBonusGivenAsync(UserDbContext db, string referredUserId, bool given)
+        {
+            var old = await db.UserClaims
+                .Where(c => c.UserId == referredUserId && c.ClaimType == BonusGivenClaim)
+                .ToListAsync();
+            db.UserClaims.RemoveRange(old);
+
+            DateTime? at = null;
+            if (given)
+            {
+                at = DateTime.UtcNow;
+                db.UserClaims.Add(new IdentityUserClaim<string>
+                {
+                    UserId = referredUserId,
+                    ClaimType = BonusGivenClaim,
+                    ClaimValue = at.Value.ToString("o", CultureInfo.InvariantCulture)
+                });
+            }
+            await db.SaveChangesAsync();
+            return at;
+        }
+
+        private static DateTime? ParseUtc(string? v) =>
+            v != null && DateTime.TryParse(v, CultureInfo.InvariantCulture,
+                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var d)
+                ? DateTime.SpecifyKind(d, DateTimeKind.Utc) : null;
 
         // Full name; otherwise a masked email ("jo•••@gmail.com") so people's addresses aren't shown
         private static string DisplayName(string? fullName, string? email)

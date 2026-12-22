@@ -231,6 +231,14 @@
                             <small>Joined <span class="local-date" data-utc="@Utc(p.JoinedUtc.Value)">@p.JoinedUtc.Value.ToString("MMM d, yyyy")</span></small>
                         }
                     </span>
+                    @if (p.BonusGiven)
+                    {
+                        <span class="win-tag given"><i class="fas fa-check"></i> Bonus given</span>
+                    }
+                    else
+                    {
+                        <span class="win-tag pending"><i class="fas fa-clock"></i> Bonus pending</span>
+                    }
                 </div>
                 r++;
             }

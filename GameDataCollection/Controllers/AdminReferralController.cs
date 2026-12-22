@@ -62,14 +62,33 @@ namespace GameDataCollection.Controllers
                 referredBy = referrer == null ? null : new { userId = referrer.UserId, name = referrer.Name },
                 total = referred.Count,
                 verifiedCount = verified.Count,
+                bonusPending = referred.Count(p => !p.BonusGiven),
                 referred = referred.Select(p => new
                 {
                     userId = p.UserId,
                     name = p.Name,
                     joinedUtc = p.JoinedUtc,
-                    verified = verified.Contains(p.UserId)
+                    verified = verified.Contains(p.UserId),
+                    bonusGiven = p.BonusGiven,
+                    bonusGivenUtc = p.BonusGivenUtc
                 })
             });
+        }
+
+        // POST /AdminReferral/MarkBonusGiven  (userId = the referred person, given)
+        // The referrer's bonus for bringing in this person has been handed over (or undo).
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> MarkBonusGiven(string userId, bool given)
+        {
+            if (string.IsNullOrEmpty(userId))
+                return BadRequest(new { error = "User not found." });
+            var wasReferred = await _db.UserClaims.AnyAsync(c => c.UserId == userId && c.ClaimType == Referrals.ReferredByClaim);
+            if (!wasReferred)
+                return BadRequest(new { error = "This person didn't sign up with a referral code." });
+
+            var at = await Referrals.SetBonusGivenAsync(_db, userId, given);
+            return Json(new { ok = true, userId, given = at.HasValue, bonusGivenUtc = at });
         }
     }
 }
