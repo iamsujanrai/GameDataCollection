@@ -61,6 +61,9 @@
         .item .txt small { display: block; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .item .val { font-size: 15px; color: var(--muted); text-align: right; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .item .chev { color: #bcc0c4; font-size: 13px; }
+        .win-tag { flex-shrink: 0; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 12px; white-space: nowrap; }
+        .win-tag.given { background: #e6f4ea; color: #1e7b34; }
+        .win-tag.pending { background: #fff4d6; color: #a87300; }
         a.item:active, button.item:active { background: #f2f3f5; }
         .danger b { color: #e41e3f; }
         .verify-form { margin: 0; }
@@ -267,9 +270,21 @@
             var i = 0;
             foreach (var spin in Model.SpinHistory)
             {
+                var isWin = GameDataCollection.Services.SpinWins.IsWin(spin.PrizeLabel, spin.PrizeAmount);
                 <div class="item@(i >= 5 ? " extra" : "")" @(i >= 5 ? "hidden" : "")>
-                    <span class="ico" style="background:#ffa400"><i class="fas fa-gift"></i></span>
+                    <span class="ico" style="background:@(isWin ? "#ffa400" : "#bcc0c4")"><i class="fas @(isWin ? "fa-gift" : "fa-dharmachakra")"></i></span>
                     <span class="txt"><b>@spin.PrizeLabel</b><small class="local-time" data-utc="@Utc(spin.SpunAt)"></small></span>
+                    @if (isWin)
+                    {
+                        if (spin.IsGiven)
+                        {
+                            <span class="win-tag given"><i class="fas fa-check"></i> Given</span>
+                        }
+                        else
+                        {
+                            <span class="win-tag pending"><i class="fas fa-clock"></i> Pending</span>
+                        }
+                    }
                 </div>
                 i++;
             }
