@@ -662,6 +662,16 @@ namespace GameDataCollection.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<DateTime?>("GivenAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("GivenByAdminId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("IsGiven")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsGrantedSpin")
                         .HasColumnType("bit");
 

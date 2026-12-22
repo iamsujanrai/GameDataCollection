@@ -23,6 +23,14 @@ namespace GameDataCollection.Models
         /// <summary>True when this spin consumed an admin-granted spin (does not reset the free-spin cooldown).</summary>
         public bool IsGrantedSpin { get; set; }
 
+        /// <summary>The admin has handed this win to the user (set from the chat Spins popup or Spin Records).</summary>
+        public bool IsGiven { get; set; }
+
+        public DateTime? GivenAt { get; set; }
+
+        [MaxLength(450)]
+        public string? GivenByAdminId { get; set; }
+
         [ForeignKey(nameof(UserId))]
         public virtual User? User { get; set; }
     }

@@ -1,4 +1,5 @@
 @model List<GameDataCollection.Models.SpinHistory>
+@using GameDataCollection.Services
 @{
     ViewData["Title"] = "Spin Records";
 
@@ -9,7 +10,10 @@
         .DistinctBy(u => u.Id)
         .OrderBy(u => u.FullName)
         .ToList();
+
+    var notGivenCount = Model.Count(r => SpinWins.IsWin(r.PrizeLabel, r.PrizeAmount) && !r.IsGiven);
 }
+@Html.AntiForgeryToken()
 
 <link rel="stylesheet" href="~/plugins/select2/css/select2.min.css" />
 <link rel="stylesheet" href="~/plugins/select2-bootstrap4-theme/select2-bootstrap4.min.css" />
@@ -26,6 +30,7 @@
                 </small>
             }
         </h3>
+        <span class="badge badge-warning ml-2 p-2" id="notGivenBadge" style="@(notGivenCount > 0 ? "" : "display:none")">@notGivenCount not given yet</span>
         <div class="card-tools">
             <a href="@Url.Action("SpinRecords", "Admin")" class="btn btn-sm btn-outline-primary mr-2">
                 <i class="fas fa-redo mr-1"></i>Refresh
@@ -45,6 +50,13 @@
                 </select>
                 <small class="form-text text-muted">Start typing a name or email to search.</small>
             </div>
+            <div class="col-sm-4">
+                <select id="givenFilter" class="form-control">
+                    <option value="">All spins</option>
+                    <option value="Mark given">Wins not given yet</option>
+                    <option value="✓ Given">Wins given</option>
+                </select>
+            </div>
         </div>
 
         <table id="spinRecordsTbl" class="table table-bordered table-striped">
@@ -56,6 +68,7 @@
                     <th>Prize</th>
                     <th>Amount</th>
                     <th>Date &amp; Time</th>
+                    <th>Given</th>
                 </tr>
             </thead>
             <tbody>
@@ -66,9 +79,16 @@
                         <td>@(record.User?.FullName ?? "—")</td>
                         <td>@(record.User?.Email ?? "—")</td>
                         <td><span class="badge badge-warning p-1">@record.PrizeLabel</span></td>
-                        <td>$@record.PrizeAmount.ToString("0.00")</td>
+                        <td>@(SpinWins.IsPercent(record.PrizeLabel) ? "—" : "$" + record.PrizeAmount.ToString("0.00"))</td>
                         @* data-order keeps DataTables sorting by real date, not by the formatted text *@
                         <td data-order="@record.SpunAt.Ticks">@record.SpunAt.ToLocalTime().ToString("MMM dd, yyyy hh:mm tt")</td>
+                        <td>
+                            @if (SpinWins.IsWin(record.PrizeLabel, record.PrizeAmount))
+                            {
+                                <button type="button" class="btn btn-sm given-btn @(record.IsGiven ? "btn-success" : "btn-outline-warning")" data-id="@record.Id" data-given="@(record.IsGiven ? "1" : "0")"
+                                        title="@(record.IsGiven ? (record.GivenAt.HasValue ? "Given " + record.GivenAt.Value.ToLocalTime().ToString("MMM dd, hh:mm tt") + " — click to undo" : "Given — click to undo") : "Click when you've given this prize")">@(record.IsGiven ? "✓ Given" : "Mark given")</button>
+                            }
+                        </td>
                     </tr>
                 }
             </tbody>
@@ -80,6 +100,7 @@
                     <th>Prize</th>
                     <th>Amount</th>
                     <th>Date &amp; Time</th>
+                    <th>Given</th>
                 </tr>
             </tfoot>
         </table>
@@ -103,6 +124,31 @@
             });
             $('#spinRecordsTbl_filter').appendTo('.card-tools');
             $('#spinRecordsTbl_filter input').attr('placeholder', 'Search name, email or prize...');
+
+            // Wins given / not given (plain text match on the Given column)
+            $('#givenFilter').on('change', function () {
+                table.column(6).search($(this).val() || '', false, false).draw();
+            });
+
+            // Tick a win as given (or undo)
+            $('#spinRecordsTbl').on('click', '.given-btn', function () {
+                var btn = $(this), next = btn.attr('data-given') !== '1';
+                btn.prop('disabled', true);
+                $.post('/AdminSpin/MarkGiven', {
+                    id: btn.data('id'), given: next,
+                    __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val()
+                }).done(function (d) {
+                    btn.attr('data-given', d.given ? '1' : '0')
+                       .toggleClass('btn-success', d.given).toggleClass('btn-outline-warning', !d.given)
+                       .text(d.given ? '✓ Given' : 'Mark given')
+                       .attr('title', d.given ? 'Given just now — click to undo' : "Click when you've given this prize");
+                    table.cell(btn.closest('td')).invalidate('dom');
+                    var left = table.rows().nodes().to$().find('.given-btn[data-given="0"]').length;
+                    $('#notGivenBadge').text(left + ' not given yet').toggle(left > 0);
+                }).fail(function (x) {
+                    alert((x.responseJSON && x.responseJSON.error) || 'Could not save. Try again.');
+                }).always(function () { btn.prop('disabled', false); });
+            });
 
             // Searchable user filter — matches the chosen user's email exactly
             $('#userFilter').select2({

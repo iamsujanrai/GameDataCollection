@@ -236,6 +236,11 @@
         .sp-list .txt small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .sp-list .tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: #f0f2f5; color: var(--muted); flex-shrink: 0; }
         .sp-list .tag.given { background: #e7f3ff; color: var(--blue); }
+        .sp-given { flex-shrink: 0; border: 1px solid #f0b400; background: #fff; color: #a87300; font: inherit; font-size: 12px; font-weight: 700;
+                    padding: 5px 10px; border-radius: 14px; cursor: pointer; white-space: nowrap; }
+        .sp-given.on { border-color: #31a24c; background: #e6f4ea; color: #1e7b34; }
+        .sp-given:disabled { opacity: .6; cursor: default; }
+        #sp-won-sub.due { color: #a87300; font-weight: 600; }
         .sp-empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
 
         /* Payment auto-reply label under a message */
@@ -394,7 +399,7 @@
             <div class="sp-stats">
                 <div class="sp-stat"><b id="sp-left">–</b><span>Spins left</span><small id="sp-left-sub">&nbsp;</small></div>
                 <div class="sp-stat"><b id="sp-count">–</b><span>Spins played</span></div>
-                <div class="sp-stat"><b id="sp-won">–</b><span>Total won</span></div>
+                <div class="sp-stat"><b id="sp-won">–</b><span>Total won</span><small id="sp-won-sub">&nbsp;</small></div>
             </div>
             <div class="sp-warn" id="sp-warn" style="display:none;"></div>
 
@@ -1280,6 +1285,36 @@
         return li;
     }
 
+    // "Mark given" on a spin win: tap once the prize has been handed over; tap again to undo
+    function givenButton(s) {
+        const b = el("button", "sp-given");
+        b.type = "button";
+        const show = given => {
+            b.classList.toggle("on", given);
+            b.innerHTML = given ? '<i class="fas fa-check"></i> Given' : "Mark given";
+            b.title = given ? "Given" + (s.givenAtUtc ? " " + when(s.givenAtUtc) : "") + " — tap to undo" : "Tap when you've given this prize";
+        };
+        show(s.given);
+        b.addEventListener("click", async () => {
+            const next = !b.classList.contains("on");
+            b.disabled = true;
+            try {
+                const r = await fetch("/AdminSpin/MarkGiven", { method: "POST", body: new URLSearchParams({
+                    id: String(s.id), given: String(next),
+                    __RequestVerificationToken: document.querySelector('input[name="__RequestVerificationToken"]').value
+                }) });
+                const d = await r.json().catch(() => ({}));
+                if (!r.ok) throw new Error(d.error || "Could not save. Try again.");
+                s.given = d.given; s.givenAtUtc = d.givenAtUtc;
+                show(d.given);
+                loadSpins(true);   // refresh "N not given yet"
+            } catch (e) {
+                spMsg.className = "sp-msg bad"; spMsg.textContent = e.message || "Could not save. Try again.";
+            } finally { b.disabled = false; }
+        });
+        return b;
+    }
+
     function spinCount() { const n = parseInt(spN.value, 10); return isNaN(n) ? 0 : n; }
     function updateGiveButton() {
         const n = spinCount();
@@ -1308,6 +1343,9 @@
                     : d.nextFreeSpinAtUtc ? "free in " + inTime(d.nextFreeSpinAtUtc) : " ";
                 $("sp-count").textContent = d.totalSpins;
                 $("sp-won").textContent = money(d.totalWon);
+                const wonSub = $("sp-won-sub");
+                wonSub.textContent = d.notGivenCount ? d.notGivenCount + " not given yet" : " ";
+                wonSub.classList.toggle("due", d.notGivenCount > 0);
 
                 const warn = $("sp-warn");
                 warn.style.display = d.isAdmin || d.inactive ? "" : "none";
@@ -1318,10 +1356,12 @@
                 results.innerHTML = "";
                 if (!d.spins.length) results.append(el("li", "sp-empty", "No spins yet."));
                 d.spins.forEach(s => {
-                    const won = Number(s.amount) > 0;
-                    results.append(listItem(won ? "fa-trophy" : "fa-dharmachakra", won ? "win" : "",
-                        s.label + (won && !String(s.label).includes("$") ? " · " + money(s.amount) : ""),
-                        when(s.atUtc), s.granted ? "Given spin" : "Free spin", s.granted ? "given" : ""));
+                    const showMoney = s.win && !s.percent && !String(s.label).includes("$");
+                    const li = listItem(s.win ? "fa-trophy" : "fa-dharmachakra", s.win ? "win" : "",
+                        s.label + (showMoney ? " · " + money(s.amount) : ""),
+                        when(s.atUtc) + " · " + (s.granted ? "bonus spin" : "free spin"));
+                    if (s.win) li.append(givenButton(s));
+                    results.append(li);
                 });
                 $("sp-results-note").textContent = d.totalSpins > d.spins.length ? "latest " + d.spins.length + " of " + d.totalSpins : "";
 
