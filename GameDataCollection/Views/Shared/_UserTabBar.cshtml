@@ -42,7 +42,7 @@
 </style>
 <nav class="ag-tabbar@(dark ? " dark" : "")" id="ag-tabbar" aria-label="Main">
     <a class="ag-tab@(tab == "home" ? " active" : "")" href="/Feed" @(tab == "home" ? "aria-current=page" : "")>
-        <i class="fas fa-home"></i>
+        <i class="fas fa-home"><span class="ag-tab-badge" id="ag-home-badge" style="display:none;"></span></i>
         <span>Home</span>
     </a>
     <a class="ag-tab@(tab == "chats" ? " active" : "")" href="/Chat/Index" @(tab == "chats" ? "aria-current=page" : "")>
@@ -88,8 +88,16 @@
             <text>AgTabBadge("/Notifications/UnreadCount", "ag-notif-badge");</text>
         }
     };
+    // New posts on Home the user hasn't seen (opening Home clears it)
+    window.AgHomeBadge = function () {
+        @if (tab != "home")
+        {
+            <text>AgTabBadge("/Feed/UnseenCount", "ag-home-badge");</text>
+        }
+    };
     AgNotifBadge();
-    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") AgNotifBadge(); });
+    AgHomeBadge();
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { AgNotifBadge(); AgHomeBadge(); } });
 </script>
 @if (tab != "chats")
 {
@@ -110,9 +118,15 @@
                 });
                 conn.on("NotificationAdded", function () {
                     AgNotifBadge();
+                    AgHomeBadge();
                     document.dispatchEvent(new CustomEvent("ag:notification"));
                 });
-                conn.onreconnected(function () { refreshBadge(); AgNotifBadge(); });
+                // A post without a notification: only the Home number (and the Home page's "New posts" pill)
+                conn.on("PostAdded", function () {
+                    AgHomeBadge();
+                    document.dispatchEvent(new CustomEvent("ag:post"));
+                });
+                conn.onreconnected(function () { refreshBadge(); AgNotifBadge(); AgHomeBadge(); });
                 conn.start().catch(function () { });
             }
             window.addEventListener("load", function () {

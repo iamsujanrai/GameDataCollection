@@ -565,7 +565,8 @@
         ChatActions.updateQuotes(messagesEl, e.id, e.preview);
     });
     // New offer/post/referral: bump the Notifications tab's badge
-    conn.on("NotificationAdded", function () { if (window.AgNotifBadge) AgNotifBadge(); });
+    conn.on("NotificationAdded", function () { if (window.AgNotifBadge) AgNotifBadge(); if (window.AgHomeBadge) AgHomeBadge(); });
+    conn.on("PostAdded", function () { if (window.AgHomeBadge) AgHomeBadge(); });
     conn.on("MessagesRead", function (e) {
         if (!e || e.readerId !== adminId) return;
         messagesEl.querySelectorAll(".row.mine").forEach(r => { r.dataset.read = "1"; });

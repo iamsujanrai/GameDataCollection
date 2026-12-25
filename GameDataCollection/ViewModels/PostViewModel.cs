@@ -25,6 +25,9 @@ namespace GameDataCollection.ViewModels
         [Display(Name = "Pin to the top")]
         public bool IsPinned { get; set; }
 
+        [Display(Name = "Active")]
+        public bool IsActive { get; set; } = true;
+
         /// <summary>New posts only: add it to everyone's Notifications tab and send a phone push.</summary>
         public bool Notify { get; set; }
     }

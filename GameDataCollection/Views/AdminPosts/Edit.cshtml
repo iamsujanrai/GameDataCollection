@@ -65,6 +65,11 @@
                     </div>
 
                     <div class="custom-control custom-switch mb-2">
+                        <input type="checkbox" class="custom-control-input" asp-for="IsActive" />
+                        <label class="custom-control-label" asp-for="IsActive"><b>Active</b> — users see it on the Home tab (off = hidden, but kept here)</label>
+                    </div>
+
+                    <div class="custom-control custom-switch mb-2">
                         <input type="checkbox" class="custom-control-input" asp-for="IsPinned" />
                         <label class="custom-control-label" asp-for="IsPinned">Pin to the top of the Home tab</label>
                     </div>

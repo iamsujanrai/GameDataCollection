@@ -1,10 +1,12 @@
 using AspNetCoreHero.ToastNotification.Abstractions;
 using GameDataCollection.DbContext;
+using GameDataCollection.Hubs;
 using GameDataCollection.Models;
 using GameDataCollection.Services;
 using GameDataCollection.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using Notification = GameDataCollection.Models.Notification;
@@ -62,7 +64,8 @@ namespace GameDataCollection.Controllers
                 Title = post.Title,
                 Body = post.Body,
                 ImagePath = post.ImagePath,
-                IsPinned = post.IsPinned
+                IsPinned = post.IsPinned,
+                IsActive = post.IsActive
             });
         }
 
@@ -123,12 +126,14 @@ namespace GameDataCollection.Controllers
             post.Body = vm.Body;
             post.ImagePath = vm.ImagePath;
             post.IsPinned = vm.IsPinned;
+            var wasActive = !isNew && post.IsActive;
+            post.IsActive = vm.IsActive;
             await _db.SaveChangesAsync();
 
             if (oldImage != null && oldImage != post.ImagePath)
                 DeleteImage(oldImage);
 
-            if (isNew && vm.Notify)
+            if (isNew && vm.Notify && post.IsActive)
             {
                 var offer = post.IsOffer;
                 var headline = post.Title ?? (offer ? "New offer" : "New post");
@@ -139,10 +144,18 @@ namespace GameDataCollection.Controllers
                     "/Feed#post-" + post.Id,
                     post.Id);
             }
+            else if (post.IsActive && (isNew || !wasActive))
+            {
+                // No notification, but open pages still bump the Home tab's "new posts" number
+                try { await HttpContext.RequestServices.GetRequiredService<IHubContext<ChatHub>>().Clients.All.SendAsync("PostAdded"); }
+                catch { /* the post is saved; the number also updates when pages reload */ }
+            }
 
-            _notyf.Success(isNew
-                ? (vm.Notify ? "Posted. Users have been notified." : "Posted.")
-                : "Post updated.");
+            _notyf.Success(!post.IsActive
+                ? (isNew ? "Saved as hidden. Users won't see it until you show it." : "Saved. It's hidden from users.")
+                : isNew
+                    ? (vm.Notify ? "Posted. Users have been notified." : "Posted.")
+                    : "Post updated.");
             return RedirectToAction(nameof(Index));
         }
 
@@ -155,6 +168,28 @@ namespace GameDataCollection.Controllers
                 post.IsPinned = !post.IsPinned;
                 await _db.SaveChangesAsync();
                 _notyf.Success(post.IsPinned ? "Pinned to the top." : "Unpinned.");
+            }
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Hide from users / show again (the post stays saved)
+        [HttpPost]
+        public async Task<IActionResult> ToggleActive(int id)
+        {
+            var post = await _db.Posts.FindAsync(id);
+            if (post != null)
+            {
+                post.IsActive = !post.IsActive;
+                await _db.SaveChangesAsync();
+                if (post.IsActive)
+                {
+                    // Open pages refresh the Home tab's number
+                    try { await HttpContext.RequestServices.GetRequiredService<IHubContext<ChatHub>>().Clients.All.SendAsync("PostAdded"); }
+                    catch { }
+                }
+                _notyf.Success(post.IsActive
+                    ? (post.IsOffer ? "Offer is showing again." : "Post is showing again.")
+                    : (post.IsOffer ? "Offer hidden from users." : "Post hidden from users."));
             }
             return RedirectToAction(nameof(Index));
         }

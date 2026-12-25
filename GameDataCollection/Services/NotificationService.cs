@@ -154,8 +154,10 @@ namespace GameDataCollection.Services
         public Task<int> RemoveForPostAsync(int postId) =>
             _db.Notifications.Where(n => n.PostId == postId).ExecuteDeleteAsync();
 
+        // A notification about a hidden post is hidden too (it comes back when the post is shown again)
         private IQueryable<Notification> ForUser(string userId) =>
-            _db.Notifications.Where(n => n.UserId == userId || n.UserId == null);
+            _db.Notifications.Where(n => (n.UserId == userId || n.UserId == null)
+                && (n.PostId == null || _db.Posts.Any(p => p.Id == n.PostId && p.IsActive)));
 
         // Never opened the tab: count from when the account was made, so a new user isn't greeted
         // with a badge for every offer from before they joined (those are still listed).

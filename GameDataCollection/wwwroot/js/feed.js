@@ -116,6 +116,7 @@
         // The tab bar hears about new offers/posts; offer a refresh instead of jumping the page
         var pill = document.getElementById("new-pill");
         document.addEventListener("ag:notification", function () { if (pill) pill.hidden = false; });
+        document.addEventListener("ag:post", function () { if (pill) pill.hidden = false; });
         if (pill) pill.addEventListener("click", function () { location.reload(); });
 
         setInterval(function () { stampTimes(); }, 60000);

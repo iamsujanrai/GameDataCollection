@@ -26,6 +26,9 @@ namespace GameDataCollection.Models
         /// <summary>Pinned posts stay at the top of the Home tab.</summary>
         public bool IsPinned { get; set; }
 
+        /// <summary>Hidden posts stay saved (admin can show them again) but users don't see them.</summary>
+        public bool IsActive { get; set; } = true;
+
         [MaxLength(450)]
         public string? AuthorId { get; set; }
 

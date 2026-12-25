@@ -14,11 +14,12 @@
         <p class="text-muted small px-3 pt-3 mb-2">
             Everything here shows on the users' <b>Home</b> tab, newest first, pinned posts on top.
             When you post, you can also put it in everyone's <b>Notifications</b> tab and send a phone notification.
+            <b>Hide</b> takes a post or offer off the users' Home tab (and its notification) without deleting it; <b>Show</b> brings it back.
         </p>
         <ul class="list-group list-group-flush">
             @foreach (var p in Model)
             {
-                <li class="list-group-item d-flex align-items-start" style="gap:12px;">
+                <li class="list-group-item d-flex align-items-start@(p.IsActive ? "" : " bg-light")" style="gap:12px;@(p.IsActive ? "" : "opacity:.65;")">
                     @if (!string.IsNullOrEmpty(p.ImagePath))
                     {
                         <a href="@p.ImagePath" target="_blank" rel="noopener" class="flex-shrink-0">
@@ -36,6 +37,7 @@
                         <div class="mb-1">
                             @if (p.IsOffer) { <span class="badge badge-success">Offer</span> } else { <span class="badge badge-primary">Post</span> }
                             @if (p.IsPinned) { <span class="badge badge-warning"><i class="fas fa-thumbtack"></i> Pinned</span> }
+                            @if (!p.IsActive) { <span class="badge badge-secondary"><i class="fas fa-eye-slash"></i> Hidden</span> }
                             <small class="text-muted ml-1 local-time" data-utc="@Utc(p.CreatedAt)">@p.CreatedAt.ToString("MMM d, yyyy HH:mm") UTC</small>
                             @if (p.UpdatedAt.HasValue) { <small class="text-muted">· edited</small> }
                         </div>
@@ -51,6 +53,16 @@
                             <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-xs btn-warning"><i class="fas fa-edit"></i> Edit</a>
                             <form asp-action="TogglePin" asp-route-id="@p.Id" method="post" class="d-inline">
                                 <button type="submit" class="btn btn-xs btn-outline-secondary"><i class="fas fa-thumbtack"></i> @(p.IsPinned ? "Unpin" : "Pin")</button>
+                            </form>
+                            <form asp-action="ToggleActive" asp-route-id="@p.Id" method="post" class="d-inline">
+                                @if (p.IsActive)
+                                {
+                                    <button type="submit" class="btn btn-xs btn-outline-secondary" title="Users stop seeing it. It stays saved here."><i class="fas fa-eye-slash"></i> Hide</button>
+                                }
+                                else
+                                {
+                                    <button type="submit" class="btn btn-xs btn-success" title="Users see it again"><i class="fas fa-eye"></i> Show</button>
+                                }
                             </form>
                             <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline"
                                   onsubmit="return confirm('Delete this post? It disappears from the Home tab and from Notifications.');">
