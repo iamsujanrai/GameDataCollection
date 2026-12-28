@@ -1,12 +1,14 @@
 ﻿@model GameDataCollection.ViewModels.LoginViewModel
 @{
     Layout = null;
-    // Test accounts shown under the form, ONLY when the site's appsettings.json has a "DemoLogins"
+    // Test accounts shown in the login popup, ONLY when the site's appsettings.json has a "DemoLogins"
     // list (the demo site). Never set it on the live site: anyone could log in as admin.
     var demoLogins = AppConfig.GetSection("DemoLogins").GetChildren()
         .Select(s => (Label: s["Label"] ?? "", Username: s["Username"] ?? "", Password: s["Password"] ?? ""))
         .Where(d => d.Username != "" && d.Password != "")
         .ToList();
+    // A failed login comes back to this page: open the login popup again
+    bool reopenLogin = Context.Request.Method == "POST";
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -18,10 +20,10 @@
     <meta name="apple-mobile-web-app-title" content="Aliya Lounge" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <title>Log in - Aliya Lounge</title>
+    <title>Aliya Lounge</title>
     <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
     <style>
-        :root { --blue: #0084ff; --blue-dark: #0072db; --text: #050505; --muted: #65676b; --line: #dddfe2; --bg: #f0f2f5; }
+        :root { --blue: #0084ff; --blue-dark: #0072db; --green: #31a24c; --text: #050505; --muted: #65676b; --line: #dddfe2; --bg: #f0f2f5; --red: #e41e3f; }
         * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
         html, body { min-height: 100%; }
         body {
@@ -32,29 +34,79 @@
                 radial-gradient(900px 500px at 110% 110%, rgba(160,51,255,.14), transparent 60%),
                 var(--bg);
             min-height: 100vh; min-height: 100dvh;
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+            display: flex; flex-direction: column; align-items: center;
+            padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
         }
-        button { font: inherit; border: 0; cursor: pointer; }
+        button { font: inherit; border: 0; cursor: pointer; background: none; color: inherit; }
 
-        .brand { text-align: center; margin-bottom: 22px; }
-        .logo {
-            width: 84px; height: 84px; border-radius: 26px; margin: 0 auto 14px;
-            background: linear-gradient(135deg, #0084ff 0%, #a033ff 60%, #ff5c87 100%);
-            color: #fff; font-weight: 800; font-size: 32px; letter-spacing: .5px;
-            display: flex; align-items: center; justify-content: center;
-            box-shadow: 0 10px 28px rgba(160,51,255,.35);
-        }
-        .brand h1 { font-size: 26px; font-weight: 800; }
-        .brand p { font-size: 15px; color: var(--muted); margin-top: 4px; }
+        /* ── Top bar: brand + Log in / Sign up ── */
+        .top { width: 100%; max-width: 620px; display: flex; align-items: center; gap: 10px; padding: 4px 2px 12px; }
+        .top .logo { width: 42px; height: 42px; border-radius: 13px; overflow: hidden; flex: none; box-shadow: 0 4px 14px rgba(160,51,255,.3); }
+        .top .logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .top b { flex: 1; min-width: 0; font-size: 19px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .top-btn { height: 40px; padding: 0 16px; border-radius: 20px; font-size: 15px; font-weight: 700; flex: none; }
+        .top-btn.login { background: #fff; color: var(--blue); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+        .top-btn.signup { background: var(--green); color: #fff; }
+        @@media (max-width: 380px) { .top-btn { padding: 0 12px; font-size: 14px; } .top b { font-size: 17px; } }
 
-        .card {
-            width: 100%; max-width: 380px;
-            background: #fff; border-radius: 16px; padding: 22px 18px 18px;
-            box-shadow: 0 2px 6px rgba(0,0,0,.06), 0 12px 32px rgba(0,0,0,.08);
+        /* ── The chat (the main thing on this page) ── */
+        .chat {
+            width: 100%; max-width: 620px; flex: 1; min-height: 440px;
+            display: flex; flex-direction: column;
+            background: #fff; border-radius: 20px; overflow: hidden;
+            box-shadow: 0 2px 6px rgba(0,0,0,.06), 0 16px 40px rgba(0,0,0,.10);
         }
+        .chat-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #e4e6eb; }
+        .chat-head .av { width: 46px; height: 46px; border-radius: 50%; overflow: hidden; position: relative; flex: none; }
+        .chat-head .av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .chat-head .dot { position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; border-radius: 50%; background: var(--green); border: 2px solid #fff; }
+        .chat-head h1 { font-size: 17px; font-weight: 700; }
+        .chat-head small { display: block; font-size: 13px; color: var(--muted); }
+        .chat-body { flex: 1; padding: 18px 16px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; background: #fff; }
+        .msg { align-self: flex-start; max-width: 85%; background: #f0f2f5; border-radius: 18px; padding: 10px 14px; font-size: 16px; line-height: 1.4; }
+        .msg:first-child { border-bottom-left-radius: 6px; }
+        .msg + .msg { border-top-left-radius: 6px; }
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 16px; }
+        .chip { padding: 9px 14px; border-radius: 18px; border: 1px solid #c9dcff; background: #f3f8ff; color: #0064d1; font-size: 14px; font-weight: 600; }
+        .chip:active { background: #e2eeff; }
+        .composer { padding: 12px; border-top: 1px solid #e4e6eb; background: #fff; }
+        .composer-row { display: flex; gap: 10px; align-items: flex-end; }
+        .composer textarea {
+            flex: 1; min-height: 64px; max-height: 180px; resize: none;
+            border-radius: 18px; border: 1px solid var(--line); background: #f5f6f7;
+            padding: 14px 16px; font: inherit; font-size: 17px; line-height: 1.4; color: var(--text);
+        }
+        .composer textarea:focus { outline: none; border-color: var(--blue); background: #fff; box-shadow: 0 0 0 3px rgba(0,132,255,.15); }
+        .send { flex: none; height: 64px; padding: 0 22px; border-radius: 18px; background: var(--blue); color: #fff; font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+        .send:hover { background: var(--blue-dark); }
+        .send:disabled { opacity: .6; }
+        @@media (max-width: 420px) { .send span { display: none; } .send { width: 64px; padding: 0; justify-content: center; font-size: 20px; } }
+        .composer .note { font-size: 12px; color: var(--muted); margin: 8px 4px 0; }
+        .gerr { display: none; color: var(--red); font-size: 14px; margin: 8px 4px 0; }
+
+        .alt { margin-top: 14px; font-size: 14px; color: var(--muted); text-align: center; }
+        .alt button { color: var(--blue); font-weight: 700; }
+        .foot { margin-top: 8px; font-size: 12px; color: #8a8d91; }
+
+        /* ── Popups (log in / sign up) ── */
+        .pop { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .pop[hidden] { display: none; }
+        .sheet {
+            width: 100%; max-width: 400px; max-height: calc(100dvh - 32px); overflow-y: auto;
+            background: #fff; border-radius: 18px; padding: 18px 18px 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,.25); animation: pop-in .18s ease-out;
+        }
+        @@keyframes pop-in { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+        @@media (max-width: 560px) {
+            .pop { align-items: flex-end; padding: 0; }
+            .sheet { max-width: none; border-radius: 20px 20px 0 0; max-height: 92dvh; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+        }
+        .sheet-head { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+        .sheet-head h2 { flex: 1; font-size: 21px; font-weight: 800; }
+        .sheet-head .x { width: 36px; height: 36px; border-radius: 50%; background: #f0f2f5; color: var(--muted); font-size: 16px; }
+
         .field { position: relative; margin-bottom: 12px; }
-        .field i.lead { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #8a8d91; font-size: 15px; pointer-events: none; }
+        .field i.lead { position: absolute; left: 15px; top: 25px; transform: translateY(-50%); color: #8a8d91; font-size: 15px; pointer-events: none; }
         .field input {
             width: 100%; height: 50px; border-radius: 12px;
             border: 1px solid var(--line); background: #f5f6f7;
@@ -63,144 +115,244 @@
         }
         .field input::placeholder { color: #8a8d91; }
         .field input:focus { background: #fff; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(0,132,255,.18); }
-        .eye {
-            position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
-            width: 38px; height: 38px; border-radius: 50%; background: none; color: #8a8d91; font-size: 16px;
-        }
+        .field.bad input { border-color: var(--red); background: #fff5f6; }
+        .field .ferr { display: block; color: var(--red); font-size: 13px; margin: 5px 4px 0; }
+        .field .fhint { display: block; color: var(--muted); font-size: 12px; margin: 4px 4px 0; }
+        .field.bad .fhint { display: none; }
+        .eye { position: absolute; right: 6px; top: 25px; transform: translateY(-50%); width: 38px; height: 38px; border-radius: 50%; color: #8a8d91; font-size: 16px; }
         .eye:hover { background: #eef0f2; }
 
         .submit {
             width: 100%; height: 50px; margin-top: 4px; border-radius: 12px;
             background: var(--blue); color: #fff; font-size: 17px; font-weight: 700;
             display: flex; align-items: center; justify-content: center; gap: 10px;
-            transition: background .15s, transform .05s;
         }
-        .submit:hover { background: var(--blue-dark); }
-        .submit:active { transform: scale(.99); }
+        .submit.green { background: var(--green); }
         .submit:disabled { opacity: .75; cursor: default; }
         .spinner { width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; display: none; }
         .submit.busy .spinner { display: inline-block; }
         @@keyframes spin { to { transform: rotate(360deg); } }
-
         .hint { color: #d93025; font-size: 13px; margin: -4px 4px 10px; display: none; }
-        .forgot { display: block; text-align: center; margin-top: 16px; color: var(--blue); font-size: 15px; font-weight: 600; text-decoration: none; }
-        .forgot:hover { text-decoration: underline; }
-        .divider { height: 1px; background: var(--line); margin: 16px 0; }
-        .create {
-            display: flex; align-items: center; justify-content: center; width: max-content; margin: 0 auto;
-            height: 46px; padding: 0 22px; border-radius: 12px; background: #31a24c; color: #fff;
-            font-size: 16px; font-weight: 700; text-decoration: none;
-        }
-        .create:hover { background: #2b9044; }
+        .forgot { display: block; text-align: center; margin-top: 14px; color: var(--blue); font-size: 15px; font-weight: 600; text-decoration: none; }
+        .switch { text-align: center; margin-top: 14px; font-size: 14px; color: var(--muted); }
+        .switch button { color: var(--blue); font-weight: 700; }
+        .match { font-size: 13px; margin: 5px 4px 0; display: none; }
+        .match.ok { display: block; color: var(--green); }
+        .match.bad { display: block; color: var(--red); }
+        .formerr { display: none; background: #fff0f2; color: #b3132d; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
+        .exists { display: none; background: #eef6ff; border-radius: 12px; padding: 12px; font-size: 14px; margin-bottom: 12px; line-height: 1.4; }
+        .exists a, .exists button { color: var(--blue); font-weight: 700; text-decoration: none; }
+        .terms { text-align: center; font-size: 12px; color: var(--muted); margin-top: 10px; }
 
-        /* Chat without an account */
-        .guest { width: 100%; max-width: 380px; margin-top: 14px; background: #fff; border-radius: 16px; padding: 14px 16px 16px;
-                 box-shadow: 0 2px 6px rgba(0,0,0,.06), 0 12px 32px rgba(0,0,0,.08); }
-        .guest h2 { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-        .guest h2 i { color: var(--blue); }
-        .guest p { font-size: 13px; color: var(--muted); margin: 3px 0 10px; }
-        .guest-row { display: flex; gap: 8px; align-items: flex-end; }
-        .guest textarea { flex: 1; min-height: 46px; max-height: 120px; resize: none; border-radius: 12px; border: 1px solid var(--line);
-                          background: #f5f6f7; padding: 12px 14px; font: inherit; font-size: 16px; color: var(--text); }
-        .guest textarea:focus { outline: none; border-color: var(--blue); background: #fff; }
-        .guest button { flex: none; width: 46px; height: 46px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 17px; }
-        .guest button:disabled { opacity: .6; }
-        .guest .gerr { display: none; color: #e41e3f; font-size: 13px; margin-top: 8px; }
-        .perks { display: flex; justify-content: center; gap: 18px; margin-top: 22px; color: var(--muted); font-size: 13px; }
-        .perks span { display: inline-flex; align-items: center; gap: 6px; }
-        .perks i { color: var(--blue); }
-        .foot { margin-top: 18px; font-size: 12px; color: #8a8d91; }
-
-        .demo { width: 100%; max-width: 380px; margin-top: 14px; background: #fff8e6; border: 1px solid #ffe08a; border-radius: 14px; padding: 12px 14px; }
-        .demo h2 { font-size: 13px; font-weight: 700; color: #8a6100; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 8px; }
+        .demo { margin-top: 16px; background: #fff8e6; border: 1px solid #ffe08a; border-radius: 14px; padding: 12px 14px; }
+        .demo h3 { font-size: 13px; font-weight: 700; color: #8a6100; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 8px; }
         .demo-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
         .demo-row + .demo-row { border-top: 1px solid #ffe9b0; }
         .demo-row .who { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; }
         .demo-row .who b { display: block; }
         .demo-row .who span { color: var(--muted); overflow-wrap: anywhere; }
         .demo-row button { flex: none; height: 34px; padding: 0 14px; border-radius: 10px; background: var(--blue); color: #fff; font-size: 14px; font-weight: 700; }
-        .demo-row button:hover { background: var(--blue-dark); }
     </style>
 </head>
 <body>
-    <div class="brand">
-        <div class="logo"><img src="/icons/logo-256.png" alt="Aliya Lounge" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" /></div>
-        <h1>Aliya Lounge</h1>
-        <p>Log in to chat, spin and win</p>
+    <div class="top">
+        <div class="logo"><img src="/icons/logo-256.png" alt="" /></div>
+        <b>Aliya Lounge</b>
+        <button type="button" class="top-btn login" data-open="login-pop">Log in</button>
+        <button type="button" class="top-btn signup" data-open="signup-pop">Sign up</button>
     </div>
 
-    <div class="card">
-        <form asp-action="Login" method="post" id="login-form" novalidate>
-            <div class="field">
-                <i class="fas fa-user lead"></i>
-                <input type="text" asp-for="Username" id="username" placeholder="Username or email"
-                       autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required />
+    <!-- Chat with us: no account needed (a guest account is made when they send) -->
+    <main class="chat" id="guest">
+        <div class="chat-head">
+            <div class="av"><img src="/icons/logo-256.png" alt="" /><span class="dot"></span></div>
+            <div>
+                <h1>Chat with us</h1>
+                <small>Aliya Lounge · Typically replies within minutes</small>
             </div>
-            <div class="field">
-                <i class="fas fa-lock lead"></i>
-                <input type="password" asp-for="Password" id="password" placeholder="Password" autocomplete="current-password" required />
-                <button type="button" class="eye" id="toggle-pw" aria-label="Show password" title="Show password"><i class="fas fa-eye"></i></button>
+        </div>
+        <div class="chat-body">
+            <div class="msg">Hi there! 👋 Welcome to Aliya Lounge.</div>
+            <div class="msg">Send us a message — no account needed. We'll reply right here.</div>
+            <div class="chips" aria-label="Quick messages">
+                <button type="button" class="chip">I want to play 🎮</button>
+                <button type="button" class="chip">How do I deposit? 💳</button>
+                <button type="button" class="chip">I need help with my account</button>
             </div>
-            <div class="hint" id="hint">Please enter your username and password.</div>
-            <button type="submit" class="submit" id="submit-btn">
-                <span class="spinner" aria-hidden="true"></span>
-                <span id="submit-text">Log in</span>
-            </button>
-        </form>
-        <a class="forgot" href="/Account/ForgotPassword">Forgotten password?</a>
-        <div class="divider"></div>
-        <a class="create" href="/GameRecord/Create">Create new account</a>
-    </div>
-
-    <!-- No account? Chat straight away (a guest account is made when they send) -->
-    <div class="guest" id="guest">
-        <h2><i class="fas fa-comment-dots"></i> Chat with us</h2>
-        <p>No account needed. Send us a message and we'll reply here.</p>
-        <div class="guest-row">
-            <textarea id="guest-msg" rows="1" maxlength="2000" placeholder="Type your message…" aria-label="Your message"></textarea>
-            <button type="button" id="guest-send" aria-label="Send"><i class="fas fa-paper-plane"></i></button>
         </div>
-        <div class="gerr" id="guest-err"></div>
-    </div>
-
-    @if (demoLogins.Count > 0)
-    {
-        <div class="demo">
-            <h2><i class="fas fa-flask"></i> Demo accounts</h2>
-            @foreach (var d in demoLogins)
-            {
-                <div class="demo-row">
-                    <div class="who">
-                        <b>@d.Label</b>
-                        <span>@d.Username &middot; @d.Password</span>
-                    </div>
-                    <button type="button" class="demo-use" data-user="@d.Username" data-pass="@d.Password">Use</button>
-                </div>
-            }
+        <div class="composer">
+            <div class="composer-row">
+                <textarea id="guest-msg" rows="2" maxlength="2000" placeholder="Type your message…" aria-label="Your message"></textarea>
+                <button type="button" class="send" id="guest-send" aria-label="Send"><i class="fas fa-paper-plane"></i><span>Send</span></button>
+            </div>
+            <div class="gerr" id="guest-err"></div>
         </div>
-    }
+    </main>
 
-    <div class="perks" aria-hidden="true">
-        <span><i class="fas fa-comment-dots"></i>Chat</span>
-        <span><i class="fas fa-dharmachakra"></i>Spin</span>
-        <span><i class="fas fa-gift"></i>Win</span>
+    <div class="alt">
+        Have an account? <button type="button" data-open="login-pop">Log in</button>
+        &nbsp;·&nbsp; New here? <button type="button" data-open="signup-pop">Sign up</button>
     </div>
     <div class="foot">&copy; @DateTime.UtcNow.Year Aliya Lounge</div>
 
-    <script src="~/plugins/jquery/jquery.min.js"></script>
+    <!-- Log in popup -->
+    <div class="pop" id="login-pop" hidden>
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="login-title">
+            <div class="sheet-head">
+                <h2 id="login-title">Log in</h2>
+                <button type="button" class="x" data-close aria-label="Close"><i class="fas fa-times"></i></button>
+            </div>
+            <form asp-action="Login" method="post" id="login-form" novalidate>
+                <div class="field">
+                    <i class="fas fa-user lead"></i>
+                    <input type="text" asp-for="Username" id="username" placeholder="Username or email"
+                           autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required />
+                </div>
+                <div class="field">
+                    <i class="fas fa-lock lead"></i>
+                    <input type="password" asp-for="Password" id="password" placeholder="Password" autocomplete="current-password" required />
+                    <button type="button" class="eye" data-eye="password" aria-label="Show password" title="Show password"><i class="fas fa-eye"></i></button>
+                </div>
+                <div class="hint" id="hint">Please enter your username and password.</div>
+                <button type="submit" class="submit" id="submit-btn">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span id="submit-text">Log in</span>
+                </button>
+            </form>
+            <a class="forgot" href="/Account/ForgotPassword">Forgotten password?</a>
+            <div class="switch">New here? <button type="button" data-open="signup-pop">Create an account</button></div>
+
+            @if (demoLogins.Count > 0)
+            {
+                <div class="demo">
+                    <h3><i class="fas fa-flask"></i> Demo accounts</h3>
+                    @foreach (var d in demoLogins)
+                    {
+                        <div class="demo-row">
+                            <div class="who">
+                                <b>@d.Label</b>
+                                <span>@d.Username &middot; @d.Password</span>
+                            </div>
+                            <button type="button" class="demo-use" data-user="@d.Username" data-pass="@d.Password">Use</button>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Sign up popup (sent in the background; errors show here) -->
+    <div class="pop" id="signup-pop" hidden>
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="signup-title">
+            <div class="sheet-head">
+                <h2 id="signup-title">Create a new account</h2>
+                <button type="button" class="x" data-close aria-label="Close"><i class="fas fa-times"></i></button>
+            </div>
+            <form id="signup-form" action="/GameRecord/Create" method="post" novalidate>
+                @Html.AntiForgeryToken()
+                <div class="formerr" id="su-formerr"></div>
+                <div class="exists" id="su-exists">
+                    An account with <b id="su-exists-email"></b> already exists.
+                    <button type="button" data-open="login-pop">Log in</button> or <a href="/Account/ForgotPassword">reset your password</a>.
+                </div>
+                <div class="field" data-f="FullName">
+                    <i class="fas fa-user lead"></i>
+                    <input name="FullName" id="su-name" type="text" placeholder="Full name" autocomplete="name" maxlength="100" />
+                </div>
+                <div class="field" data-f="Username">
+                    <i class="fas fa-at lead"></i>
+                    <input name="Username" id="su-username" type="text" placeholder="Username (e.g. rojin_99)" autocomplete="username"
+                           autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" />
+                    <small class="fhint">3–20 letters, numbers, _ or . — no spaces</small>
+                </div>
+                <div class="field" data-f="Email">
+                    <i class="fas fa-envelope lead"></i>
+                    <input name="Email" id="su-email" type="email" placeholder="Email address" autocomplete="email"
+                           autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="256" />
+                </div>
+                <div class="field" data-f="Password">
+                    <i class="fas fa-lock lead"></i>
+                    <input name="Password" id="su-pw" type="password" placeholder="New password" autocomplete="new-password" maxlength="100" />
+                    <button type="button" class="eye" data-eye="su-pw" aria-label="Show password" title="Show password"><i class="fas fa-eye"></i></button>
+                </div>
+                <div class="field" data-f="ConfirmPassword">
+                    <i class="fas fa-lock lead"></i>
+                    <input name="ConfirmPassword" id="su-pw2" type="password" placeholder="Confirm password" autocomplete="new-password" maxlength="100" />
+                    <button type="button" class="eye" data-eye="su-pw2" aria-label="Show password" title="Show password"><i class="fas fa-eye"></i></button>
+                    <div class="match" id="su-match"></div>
+                </div>
+                <div class="field" data-f="ReferralCode">
+                    <i class="fas fa-gift lead"></i>
+                    <input name="ReferralCode" id="su-ref" type="text" placeholder="Referred by (code, optional)" autocapitalize="characters" maxlength="256" />
+                </div>
+                <button type="submit" class="submit green" id="su-btn">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span id="su-text">Sign up</span>
+                </button>
+                <div class="terms">By signing up you agree to our terms and conditions.</div>
+            </form>
+            <div class="switch">Already have an account? <button type="button" data-open="login-pop">Log in</button></div>
+        </div>
+    </div>
+
     <script>
         (function () {
+            // ── Popups ──
+            var openPop = null;
+            function show(id) {
+                if (openPop) openPop.hidden = true;
+                openPop = document.getElementById(id);
+                openPop.hidden = false;
+                document.body.style.overflow = "hidden";
+                var first = openPop.querySelector(id === "login-pop" ? "#username" : "#su-name");
+                if (first && !first.value && window.matchMedia("(min-width: 561px)").matches) first.focus();
+            }
+            function hide() {
+                if (!openPop) return;
+                openPop.hidden = true; openPop = null;
+                document.body.style.overflow = "";
+            }
+            document.querySelectorAll("[data-open]").forEach(function (b) {
+                b.addEventListener("click", function () { show(b.getAttribute("data-open")); });
+            });
+            document.querySelectorAll("[data-close]").forEach(function (b) { b.addEventListener("click", hide); });
+            document.querySelectorAll(".pop").forEach(function (p) {
+                p.addEventListener("click", function (e) { if (e.target === p) hide(); });
+            });
+            document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
+            window.AgShowPop = show;
+
+            // Show / hide password
+            document.querySelectorAll("[data-eye]").forEach(function (b) {
+                b.addEventListener("click", function () {
+                    var input = document.getElementById(b.getAttribute("data-eye"));
+                    var showPw = input.type === "password";
+                    input.type = showPw ? "text" : "password";
+                    b.innerHTML = showPw ? '<i class="fas fa-eye-slash"></i>' : '<i class="fas fa-eye"></i>';
+                    b.setAttribute("aria-label", showPw ? "Hide password" : "Show password");
+                    b.title = b.getAttribute("aria-label");
+                    input.focus();
+                });
+            });
+
+            // ── Chat with us ──
             var box = document.getElementById("guest-msg"), btn = document.getElementById("guest-send"), err = document.getElementById("guest-err");
-            function grow() { box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 120) + "px"; }
+            function grow() { box.style.height = "auto"; box.style.height = Math.min(Math.max(box.scrollHeight, 64), 180) + "px"; }
             box.addEventListener("input", grow);
-            box.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } });
+            box.addEventListener("keydown", function (e) {
+                // Enter sends on computers; on phones Enter makes a new line (tap Send)
+                if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(hover: hover)").matches) { e.preventDefault(); go(); }
+            });
             btn.addEventListener("click", go);
+            document.querySelectorAll(".chip").forEach(function (c) {
+                c.addEventListener("click", function () { box.value = c.textContent.trim(); grow(); box.focus(); });
+            });
             async function go() {
                 var text = box.value.trim();
                 if (!text) { box.focus(); return; }
                 btn.disabled = true; err.style.display = "none";
                 try {
-                    var token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+                    var token = document.querySelector('#login-form input[name="__RequestVerificationToken"]').value;
                     var r = await fetch("/Chat/StartGuest", { method: "POST", headers: { "RequestVerificationToken": token }, credentials: "same-origin" });
                     var d = await r.json().catch(function () { return {}; });
                     if (!r.ok) throw new Error(d.error || "Could not start the chat. Please try again.");
@@ -210,28 +362,13 @@
                     err.textContent = e.message; err.style.display = "block"; btn.disabled = false;
                 }
             }
-        })();
-    </script>
-    <script>
-        (function () {
+
+            // ── Log in ──
             var form = document.getElementById("login-form");
             var user = document.getElementById("username");
             var pw = document.getElementById("password");
-            var btn = document.getElementById("submit-btn");
+            var lbtn = document.getElementById("submit-btn");
             var hint = document.getElementById("hint");
-            var toggle = document.getElementById("toggle-pw");
-
-            if (!user.value) user.focus();
-
-            toggle.addEventListener("click", function () {
-                var show = pw.type === "password";
-                pw.type = show ? "text" : "password";
-                toggle.innerHTML = show ? '<i class="fas fa-eye-slash"></i>' : '<i class="fas fa-eye"></i>';
-                toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
-                toggle.title = toggle.getAttribute("aria-label");
-                pw.focus();
-            });
-
             form.addEventListener("submit", function (e) {
                 if (!user.value.trim() || !pw.value) {
                     e.preventDefault();
@@ -240,27 +377,111 @@
                     return;
                 }
                 hint.style.display = "none";
-                btn.disabled = true;
-                btn.classList.add("busy");
+                lbtn.disabled = true;
+                lbtn.classList.add("busy");
                 document.getElementById("submit-text").textContent = "Logging in…";
             });
-
-            // Demo accounts: "Use" fills in the form
             document.querySelectorAll(".demo-use").forEach(function (b) {
                 b.addEventListener("click", function () {
                     user.value = b.getAttribute("data-user");
                     pw.value = b.getAttribute("data-pass");
                     hint.style.display = "none";
-                    btn.focus();
+                    lbtn.focus();
                 });
             });
 
-            // Coming back with the browser's back button shouldn't leave the button stuck
-            window.addEventListener("pageshow", function () {
-                btn.disabled = false;
-                btn.classList.remove("busy");
-                document.getElementById("submit-text").textContent = "Log in";
+            // ── Sign up ──
+            var su = document.getElementById("signup-form");
+            var suName = document.getElementById("su-name"), suUser = document.getElementById("su-username");
+            var suPw = document.getElementById("su-pw"), suPw2 = document.getElementById("su-pw2"), suMatch = document.getElementById("su-match");
+            var suBtn = document.getElementById("su-btn"), suFormErr = document.getElementById("su-formerr"), suExists = document.getElementById("su-exists");
+            function cleanName(t) {
+                return t.normalize("NFD").replace(/[\s-]+/g, "_").replace(/[^A-Za-z0-9_.]/g, "").replace(/_{2,}/g, "_").slice(0, 20);
+            }
+            var userTouched = false;
+            suUser.addEventListener("input", function () {
+                userTouched = true;
+                var c = cleanName(suUser.value);
+                if (c !== suUser.value) suUser.value = c;
             });
+            suName.addEventListener("input", function () {
+                if (!userTouched) suUser.value = cleanName(suName.value.trim()).replace(/^[_.]+|[_.]+$/g, "");
+            });
+            function checkMatch() {
+                if (!suPw2.value) { suMatch.className = "match"; suMatch.textContent = ""; return false; }
+                var same = suPw.value === suPw2.value;
+                suMatch.className = "match " + (same ? "ok" : "bad");
+                suMatch.innerHTML = same ? '<i class="fas fa-check"></i> Passwords match' : '<i class="fas fa-times"></i> Passwords don\'t match';
+                return same;
+            }
+            suPw.addEventListener("input", checkMatch);
+            suPw2.addEventListener("input", checkMatch);
+            function clearErr(field) {
+                field.classList.remove("bad");
+                var e = field.querySelector(".ferr"); if (e) e.remove();
+            }
+            function setErr(key, msg) {
+                var f = su.querySelector('.field[data-f="' + key + '"]');
+                if (!f) { suFormErr.textContent = msg; suFormErr.style.display = "block"; return null; }
+                f.classList.add("bad");
+                var e = document.createElement("small"); e.className = "ferr"; e.textContent = msg;
+                f.appendChild(e);
+                return f.querySelector("input");
+            }
+            su.querySelectorAll(".field input").forEach(function (i) { i.addEventListener("input", function () { clearErr(i.closest(".field")); }); });
+
+            su.addEventListener("submit", async function (e) {
+                e.preventDefault();
+                su.querySelectorAll(".field").forEach(clearErr);
+                suFormErr.style.display = "none"; suExists.style.display = "none";
+                var bad = null;
+                if (!suName.value.trim()) bad = setErr("FullName", "Please enter your full name.") || bad;
+                if (!/^[A-Za-z0-9_.]{3,20}$/.test(suUser.value)) bad = bad || setErr("Username", "Use 3–20 letters, numbers, _ or . (no spaces).");
+                if (!/^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/.test(document.getElementById("su-email").value.trim())) bad = bad || setErr("Email", "Please enter a valid email address.");
+                if (!suPw.value) bad = bad || setErr("Password", "Please choose a password.");
+                if (!checkMatch()) bad = bad || (suPw2.value ? suPw2 : setErr("ConfirmPassword", "Please confirm your password."));
+                if (bad) { bad.focus(); return; }
+
+                suBtn.disabled = true; suBtn.classList.add("busy");
+                document.getElementById("su-text").textContent = "Creating account…";
+                try {
+                    var r = await fetch(su.action, { method: "POST", body: new FormData(su), headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" });
+                    var d = await r.json().catch(function () { return null; });
+                    if (r.ok && d && d.ok) { location.href = d.redirect || "/Chat/Index"; return; }
+                    if (!d) throw new Error("Something went wrong. Please try again.");
+                    if (d.existingEmail) {
+                        document.getElementById("su-exists-email").textContent = d.existingEmail;
+                        suExists.style.display = "block";
+                    }
+                    var firstBad = null;
+                    Object.keys(d.errors || {}).forEach(function (k) {
+                        var i = setErr(k === "_" ? "" : k, d.errors[k]);
+                        firstBad = firstBad || i;
+                    });
+                    if (firstBad) firstBad.focus();
+                } catch (ex) {
+                    suFormErr.textContent = ex.message; suFormErr.style.display = "block";
+                }
+                suBtn.disabled = false; suBtn.classList.remove("busy");
+                document.getElementById("su-text").textContent = "Sign up";
+            });
+
+            // Coming back with the back button shouldn't leave buttons stuck
+            window.addEventListener("pageshow", function () {
+                lbtn.disabled = false; lbtn.classList.remove("busy");
+                document.getElementById("submit-text").textContent = "Log in";
+                btn.disabled = false;
+            });
+
+            // Open a popup straight away: after a failed login, or from a link (#login / #signup)
+            @if (reopenLogin)
+            {
+                <text>show("login-pop");</text>
+            }
+            else
+            {
+                <text>if (location.hash === "#login") show("login-pop"); else if (location.hash === "#signup") show("signup-pop");</text>
+            }
         })();
     </script>
     @await Component.InvokeAsync("Notyf")

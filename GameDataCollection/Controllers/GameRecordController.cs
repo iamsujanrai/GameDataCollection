@@ -66,12 +66,22 @@ namespace GameDataCollection.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(RegisterViewModel vm)
         {
+            // The login page's sign-up popup sends this in the background and wants JSON back
+            var wantsJson = Request.Headers["X-Requested-With"] == "fetch";
+            IActionResult Fail()
+            {
+                if (!wantsJson) return View(vm);
+                var errors = ModelState.Where(kv => kv.Value != null && kv.Value.Errors.Count > 0)
+                    .ToDictionary(kv => kv.Key.Length == 0 ? "_" : kv.Key, kv => kv.Value!.Errors[0].ErrorMessage);
+                return BadRequest(new { errors, existingEmail = ViewBag.ExistingEmail as string });
+            }
+
             vm.FullName = vm.FullName?.Trim() ?? "";
             vm.Email = vm.Email?.Trim() ?? "";
             vm.Username = vm.Username?.Trim() ?? "";
             vm.ReferralCode = string.IsNullOrWhiteSpace(vm.ReferralCode) ? null : vm.ReferralCode.Trim();
             if (!ModelState.IsValid)
-                return View(vm);
+                return Fail();
 
             // Username: right characters, and nobody else has it
             var nameProblem = Usernames.FormatProblem(vm.Username);
@@ -80,7 +90,7 @@ namespace GameDataCollection.Controllers
             if (nameProblem != null)
             {
                 ModelState.AddModelError(nameof(RegisterViewModel.Username), nameProblem);
-                return View(vm);
+                return Fail();
             }
 
             // Referral code is optional, but if one is typed it has to belong to someone
@@ -92,7 +102,7 @@ namespace GameDataCollection.Controllers
                 {
                     ModelState.AddModelError(nameof(RegisterViewModel.ReferralCode),
                         "We couldn't find that referral code. Check it, or leave it empty.");
-                    return View(vm);
+                    return Fail();
                 }
             }
 
@@ -105,7 +115,7 @@ namespace GameDataCollection.Controllers
                 {
                     // The page offers to log in or reset the password for this email
                     ViewBag.ExistingEmail = vm.Email;
-                    return View(vm);
+                    return Fail();
                 }
 
                 var user = new User
@@ -123,7 +133,7 @@ namespace GameDataCollection.Controllers
                         var key = error.Code.StartsWith("Password") ? nameof(RegisterViewModel.Password) : string.Empty;
                         ModelState.AddModelError(key, error.Description);
                     }
-                    return View(vm);
+                    return Fail();
                 }
 
                 await _userManager.AddToRoleAsync(user, Roles.User);
@@ -139,12 +149,12 @@ namespace GameDataCollection.Controllers
                 await HttpContext.RequestServices.GetRequiredService<NotificationService>().NotifyReferrerAsync(user);
 
                 _notyf.Success($"Welcome, {user.FullName}!");
-                return Redirect("/Chat/Index");
+                return wantsJson ? Json(new { ok = true, redirect = "/Chat/Index" }) : Redirect("/Chat/Index");
             }
             catch (Exception)
             {
                 ModelState.AddModelError(string.Empty, "Something went wrong. Please try again.");
-                return View(vm);
+                return Fail();
             }
         }
 

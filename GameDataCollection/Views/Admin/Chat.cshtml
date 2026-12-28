@@ -266,6 +266,18 @@
         .eh-item.now .eh-head { color: var(--blue); font-weight: 600; }
 
         /* ── Referrals popup (next to Spins) ── */
+        .head-btn.udedit { background: #e7f3ff; color: #0066cc; }
+        .head-btn.udedit:hover { background: #d4e8ff; }
+        .sheet-head .ico.udedit { background: #e7f3ff; color: #0066cc; }
+        .ud-field { margin-bottom: 12px; }
+        .ud-field label { display: block; font-size: 13px; font-weight: 600; margin: 0 2px 5px; }
+        .ud-field input { width: 100%; height: 42px; border-radius: 10px; border: 1px solid var(--line); background: #f5f6f7; padding: 0 12px; font: inherit; font-size: 15px; }
+        .ud-field input:focus { outline: none; border-color: var(--blue); background: #fff; }
+        .ud-field.bad input { border-color: #e41e3f; background: #fff5f6; }
+        .ud-field small { display: block; font-size: 12px; color: var(--muted); margin: 4px 2px 0; }
+        .ud-field small.ud-err { color: #e41e3f; }
+        .ud-field.bad .ud-hint { display: none; }
+        .ud-note { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
         .head-btn.games { background: #ede7ff; color: #5b2bd6; }
         .head-btn.games:hover { background: #dfd5ff; }
         .sheet-head .ico.games { background: #ede7ff; color: #5b2bd6; }
@@ -306,7 +318,7 @@
             .bubble, .row .stack { max-width: 80%; }
             .bubble img { max-width: 220px; }
             /* iPhones zoom the page into any text box under 16px; that zoom pushed the message box off screen */
-            .composer textarea, .search input, .sp-chips input, .sp-grant .note { font-size: 16px; }
+            .composer textarea, .search input, .sp-chips input, .sp-grant .note, .ud-field input { font-size: 16px; }
             .head-btn span { display: none; }          /* icon only on phones */
             .head-btn { width: 34px; height: 34px; padding: 0; justify-content: center; }
             .chat-head { gap: 6px; padding: 10px 10px; }
@@ -358,6 +370,7 @@
                     <div class="sub" id="head-sub"></div>
                 </div>
                 <span class="conn-status" id="conn-status"></span>
+                <button type="button" class="head-btn udedit" id="ud-btn" title="Change their username, full name or email" aria-label="Edit details"><i class="fas fa-user-edit"></i><span>Edit</span></button>
                 <button type="button" class="head-btn games" id="games-btn" title="This user's username in each game" aria-label="Game usernames"><i class="fas fa-gamepad"></i><span>Games</span></button>
                 <button type="button" class="head-btn ref" id="ref-btn" title="Referral code and people they referred" aria-label="Referrals"><i class="fas fa-user-friends"></i><span>Referrals</span></button>
                 <button type="button" class="head-btn" id="spins-btn" title="Give spins and see spin results" aria-label="Spins"><i class="fas fa-dharmachakra"></i><span>Spins</span></button>
@@ -445,6 +458,38 @@
 </div>
 
 <!-- Game usernames popup: this user's username in each game (admin only) -->
+<!-- Edit popup: change the user's username, full name and email (admins: any time) -->
+<div class="sheet-backdrop" id="ud-sheet">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ud-title">
+        <div class="sheet-head">
+            <div class="ico udedit"><i class="fas fa-user-edit"></i></div>
+            <div class="ttl"><b id="ud-title">Edit details</b><small id="ud-name"></small></div>
+            <button type="button" id="ud-close" title="Close" aria-label="Close"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="sheet-body">
+            <form id="ud-form" autocomplete="off" novalidate>
+                <p class="ud-note" id="ud-note"></p>
+                <div class="ud-field" data-f="username">
+                    <label for="ud-username">Username</label>
+                    <input id="ud-username" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" />
+                    <small class="ud-hint">3–20 letters, numbers, _ or . — no spaces. Must be unique.</small>
+                </div>
+                <div class="ud-field" data-f="fullName">
+                    <label for="ud-fullname">Full name</label>
+                    <input id="ud-fullname" maxlength="100" />
+                </div>
+                <div class="ud-field" data-f="email">
+                    <label for="ud-email">Email</label>
+                    <input id="ud-email" type="email" maxlength="256" autocapitalize="none" autocorrect="off" spellcheck="false" />
+                    <small class="ud-hint">Changing it marks the email as not verified.</small>
+                </div>
+                <button type="submit" class="ga-save" id="ud-save" disabled>Save</button>
+                <div class="sp-msg" id="ud-msg"></div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <div class="sheet-backdrop" id="games-sheet">
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ga-title">
         <div class="sheet-head">
@@ -1579,6 +1624,123 @@
     gamesSheet.addEventListener("click", e => { if (e.target === gamesSheet) closeGames(); });
     window.addEventListener("popstate", () => { if (gamesOpen) hideGames(); });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && gamesOpen) closeGames(); });
+
+    // ── Edit popup: username, full name, email ────────────────────────────
+    // Header shortcut next to Games: same rules as Admin → User List → Edit (admins have no edit limit).
+    const udSheet = $("ud-sheet"), udForm = $("ud-form"), udSave = $("ud-save"), udMsg = $("ud-msg");
+    const udInputs = { username: $("ud-username"), fullName: $("ud-fullname"), email: $("ud-email") };
+    let udOpen = false, udUserId = null, udToken = 0, udSaved = null;
+
+    function udValues() { return { username: udInputs.username.value.trim(), fullName: udInputs.fullName.value.trim(), email: udInputs.email.value.trim() }; }
+    function udChanged() {
+        if (!udSaved) return false;
+        const v = udValues();
+        return v.username !== udSaved.username || v.fullName !== udSaved.fullName || v.email !== udSaved.email;
+    }
+    function udClearErrors() {
+        udSheet.querySelectorAll(".ud-field").forEach(f => { f.classList.remove("bad"); const e = f.querySelector(".ud-err"); if (e) e.remove(); });
+    }
+    function udUpdate() { udSave.disabled = !udSaved || !udChanged(); }
+    Object.values(udInputs).forEach(i => i.addEventListener("input", () => {
+        if (i === udInputs.username) {   // spaces become "_", other characters that aren't allowed are dropped
+            const c = i.value.normalize("NFD").replace(/[\s-]+/g, "_").replace(/[^A-Za-z0-9_.]/g, "").replace(/_{2,}/g, "_").slice(0, 20);
+            if (c !== i.value) i.value = c;
+        }
+        const f = i.closest(".ud-field");
+        f.classList.remove("bad");
+        const e = f.querySelector(".ud-err"); if (e) e.remove();
+        udUpdate();
+    }));
+
+    function openUserDetails() {
+        if (!currentId) return;
+        const info = convs.get(currentId) || users.get(currentId) || {};
+        udUserId = currentId;
+        const token = ++udToken;
+        $("ud-name").textContent = info.name || "";
+        udSaved = null;
+        udClearErrors();
+        Object.values(udInputs).forEach(i => { i.value = ""; i.disabled = true; });
+        $("ud-note").textContent = "Loading…";
+        udMsg.className = "sp-msg"; udMsg.textContent = "";
+        udSave.disabled = true;
+        udSheet.classList.add("open");
+        if (!udOpen) {
+            udOpen = true;
+            history.pushState(Object.assign({}, history.state, { udSheet: true }), "");
+        }
+        fetch("/AdminUserDetails/Get?userId=" + encodeURIComponent(udUserId), { cache: "no-store" })
+            .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+            .then(d => {
+                if (token !== udToken) return;
+                udSaved = { username: d.username || "", fullName: d.fullName || "", email: d.email || "" };
+                udInputs.username.value = udSaved.username;
+                udInputs.fullName.value = udSaved.fullName;
+                udInputs.email.value = udSaved.email;
+                Object.values(udInputs).forEach(i => i.disabled = false);
+                $("ud-note").textContent = d.isAdmin ? "This is an admin account."
+                    : d.isGuest ? "Guest from “Chat with us”: they haven't set up their account yet."
+                    : d.selfEdited ? "They've used their one-time edit. You can still change these any time."
+                    : "They can also change these once themselves (Profile). You can change them any time.";
+                udUpdate();
+            })
+            .catch(() => { if (token === udToken) $("ud-note").textContent = "Could not load. Close and try again."; });
+    }
+    function hideUserDetails() { udSheet.classList.remove("open"); udOpen = false; udUserId = null; udToken++; }
+    function closeUserDetails() {
+        if (!udOpen) return;
+        if (udChanged() && !confirm("Discard the changes you haven't saved?")) return;
+        if (history.state && history.state.udSheet) history.back(); else hideUserDetails();
+    }
+    udForm.addEventListener("submit", async e => {
+        e.preventDefault();
+        const userId = udUserId;
+        if (!userId || udSave.disabled) return;
+        const v = udValues();
+        udSave.disabled = true;
+        udClearErrors();
+        udMsg.className = "sp-msg"; udMsg.textContent = "";
+        try {
+            const r = await fetch("/AdminUserDetails/Save", { method: "POST", body: new URLSearchParams({
+                userId: userId, username: v.username, fullName: v.fullName, email: v.email,
+                __RequestVerificationToken: document.querySelector('input[name="__RequestVerificationToken"]').value
+            }) });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) {
+                if (d.errors) {
+                    Object.entries(d.errors).forEach(([k, msg]) => {
+                        const key = k.charAt(0).toLowerCase() + k.slice(1);   // "FullName" -> "fullName"
+                        const f = udSheet.querySelector('.ud-field[data-f="' + key + '"]');
+                        if (!f) return;
+                        f.classList.add("bad");
+                        const sm = document.createElement("small");
+                        sm.className = "ud-err";
+                        sm.textContent = msg;
+                        f.appendChild(sm);
+                    });
+                    throw new Error("Check the highlighted fields.");
+                }
+                throw new Error(d.error || "Could not save. Try again.");
+            }
+            udSaved = { username: d.username || "", fullName: d.fullName || "", email: d.email || "" };
+            udMsg.className = "sp-msg ok"; udMsg.textContent = "Saved.";
+            $("ud-name").textContent = d.fullName;
+            // Update the chat list and the header straight away
+            [convs.get(userId), users.get(userId)].forEach(o => { if (o) { o.name = d.fullName; o.email = d.display; o.verified = d.emailVerified; } });
+            renderList();
+            if (currentId === userId) {
+                setName($("head-name"), userId, d.fullName);
+                $("head-sub").textContent = d.display || "";
+            }
+        } catch (err) {
+            udMsg.className = "sp-msg bad"; udMsg.textContent = err.message || "Could not save. Try again.";
+        } finally { udUpdate(); }
+    });
+    $("ud-btn").addEventListener("click", openUserDetails);
+    $("ud-close").addEventListener("click", closeUserDetails);
+    udSheet.addEventListener("click", e => { if (e.target === udSheet) closeUserDetails(); });
+    window.addEventListener("popstate", () => { if (udOpen) hideUserDetails(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && udOpen) closeUserDetails(); });
 
     // ── Referrals popup ───────────────────────────────────────────────────
     // Header shortcut next to Spins: the user's referral code, who referred them and
