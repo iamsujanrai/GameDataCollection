@@ -107,6 +107,14 @@
         .chip:active { background: #e2eeff; }
         .composer { padding: 12px; border-top: 1px solid #e4e6eb; background: #fff; }
         .composer-row { display: flex; gap: 10px; align-items: flex-end; }
+        .guest-name { position: relative; margin-bottom: 10px; }
+        .guest-name i { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: #8a8d91; font-size: 15px; pointer-events: none; }
+        .guest-name input {
+            width: 100%; height: 50px; border-radius: 14px; border: 1px solid var(--line); background: #f5f6f7;
+            padding: 0 16px 0 42px; font: inherit; font-size: 16px; color: var(--text);
+        }
+        .guest-name input:focus { outline: none; border-color: var(--blue); background: #fff; box-shadow: 0 0 0 3px rgba(0,132,255,.15); }
+        .guest-name.bad input { border-color: var(--red); background: #fff5f6; }
         .composer textarea {
             flex: 1; min-height: 64px; max-height: 180px; resize: none;
             border-radius: 18px; border: 1px solid var(--line); background: #f5f6f7;
@@ -238,6 +246,10 @@
             </div>
         </div>
         <div class="composer">
+            <div class="guest-name" id="guest-name-wrap">
+                <i class="fas fa-user"></i>
+                <input id="guest-name" type="text" maxlength="100" placeholder="Your full name" autocomplete="name" aria-label="Your full name" />
+            </div>
             <div class="composer-row">
                 <textarea id="guest-msg" rows="2" maxlength="2000" placeholder="Type your message…" aria-label="Your message"></textarea>
                 <button type="button" class="send" id="guest-send" aria-label="Send"><i class="fas fa-paper-plane"></i><span>Send</span></button>
@@ -435,15 +447,38 @@
             document.querySelectorAll(".chip").forEach(function (c) {
                 c.addEventListener("click", function () { box.value = c.textContent.trim(); grow(); box.focus(); });
             });
+            // Their full name goes with the first message (remembered on this device for next time)
+            var nameInput = document.getElementById("guest-name"), nameWrap = document.getElementById("guest-name-wrap");
+            try { nameInput.value = localStorage.getItem("guestFullName") || ""; } catch (_) { }
+            nameInput.addEventListener("input", function () { nameWrap.classList.remove("bad"); err.style.display = "none"; });
+            nameInput.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); box.focus(); } });
+            function nameProblem(n) { return n.length < 2 ? "Please enter your full name." : null; }
+
             async function go() {
                 var text = box.value.trim();
+                var name = nameInput.value.replace(/\s+/g, " ").trim();
+                var problem = nameProblem(name);
+                if (problem) {
+                    nameWrap.classList.add("bad");
+                    err.textContent = problem; err.style.display = "block";
+                    nameInput.focus();
+                    return;
+                }
                 if (!text) { box.focus(); return; }
                 btn.disabled = true; err.style.display = "none";
                 try {
                     var token = document.querySelector('#login-form input[name="__RequestVerificationToken"]').value;
-                    var r = await fetch("/Chat/StartGuest", { method: "POST", headers: { "RequestVerificationToken": token }, credentials: "same-origin" });
+                    var r = await fetch("/Chat/StartGuest", {
+                        method: "POST", credentials: "same-origin",
+                        headers: { "RequestVerificationToken": token },
+                        body: new URLSearchParams({ fullName: name })
+                    });
                     var d = await r.json().catch(function () { return {}; });
-                    if (!r.ok) throw new Error(d.error || "Could not start the chat. Please try again.");
+                    if (!r.ok) {
+                        if (d.field === "fullName") { nameWrap.classList.add("bad"); nameInput.focus(); }
+                        throw new Error(d.error || "Could not start the chat. Please try again.");
+                    }
+                    try { localStorage.setItem("guestFullName", name); } catch (_) { }
                     try { sessionStorage.setItem("guestFirstMessage", text); } catch (_) { }
                     location.href = "/Chat/Index";
                 } catch (e) {

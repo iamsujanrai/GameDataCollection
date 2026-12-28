@@ -37,11 +37,18 @@ namespace GameDataCollection.Controllers
         // POST /Chat/StartGuest
         [HttpPost("/Chat/StartGuest")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Start()
+        public async Task<IActionResult> Start(string? fullName)
         {
             // Already signed in (e.g. two tabs): just open the chat
             if (User.Identity?.IsAuthenticated == true)
                 return Json(new { ok = true });
+
+            // Their name, so the admin knows who's writing (username stays guest_1234 until they set up the account)
+            fullName = string.Join(' ', (fullName ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            if (fullName.Length < 2)
+                return BadRequest(new { error = "Please enter your full name.", field = "fullName" });
+            if (fullName.Length > 100)
+                return BadRequest(new { error = "Keep your name to 100 characters or fewer.", field = "fullName" });
 
             // A few guest accounts per hour from one network, so the button can't be used to make thousands
             var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
@@ -61,7 +68,7 @@ namespace GameDataCollection.Controllers
                 var user = new User
                 {
                     UserName = await Usernames.MakeUniqueAsync(_users, "guest_" + number),
-                    FullName = "Guest " + number,
+                    FullName = fullName,
                     Email = null,
                     EmailConfirmed = false
                 };

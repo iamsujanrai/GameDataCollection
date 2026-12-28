@@ -85,7 +85,8 @@ namespace GameDataCollection.Controllers
             {
                 // A guest's made-up name and username are just placeholders: start them empty
                 Username = isGuest ? null : user.UserName,
-                FullName = isGuest ? null : user.FullName,
+                // Older guests got a made-up "Guest 1234"; newer ones gave their real name
+                FullName = isGuest && (user.FullName ?? "").StartsWith("Guest ") ? null : user.FullName,
                 Email = user.Email,
                 NeedsPassword = !await _userManager.HasPasswordAsync(user),
                 IsGuest = isGuest
