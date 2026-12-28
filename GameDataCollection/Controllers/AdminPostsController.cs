@@ -65,7 +65,8 @@ namespace GameDataCollection.Controllers
                 Body = post.Body,
                 ImagePath = post.ImagePath,
                 IsPinned = post.IsPinned,
-                IsActive = post.IsActive
+                IsActive = post.IsActive,
+                ShowInBanner = post.ShowInBanner
             });
         }
 
@@ -128,6 +129,7 @@ namespace GameDataCollection.Controllers
             post.IsPinned = vm.IsPinned;
             var wasActive = !isNew && post.IsActive;
             post.IsActive = vm.IsActive;
+            post.ShowInBanner = vm.ShowInBanner;
             await _db.SaveChangesAsync();
 
             if (oldImage != null && oldImage != post.ImagePath)

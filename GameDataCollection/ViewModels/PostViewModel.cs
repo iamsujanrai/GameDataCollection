@@ -28,6 +28,9 @@ namespace GameDataCollection.ViewModels
         [Display(Name = "Active")]
         public bool IsActive { get; set; } = true;
 
+        [Display(Name = "Show in banner")]
+        public bool ShowInBanner { get; set; }
+
         /// <summary>New posts only: add it to everyone's Notifications tab and send a phone push.</summary>
         public bool Notify { get; set; }
     }

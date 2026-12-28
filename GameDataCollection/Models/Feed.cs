@@ -29,6 +29,9 @@ namespace GameDataCollection.Models
         /// <summary>Hidden posts stay saved (admin can show them again) but users don't see them.</summary>
         public bool IsActive { get; set; } = true;
 
+        /// <summary>Its picture (flyer) slides in the banner at the top of the login page's "Chat with us".</summary>
+        public bool ShowInBanner { get; set; }
+
         [MaxLength(450)]
         public string? AuthorId { get; set; }
 

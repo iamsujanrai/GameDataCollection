@@ -38,6 +38,7 @@
                             @if (p.IsOffer) { <span class="badge badge-success">Offer</span> } else { <span class="badge badge-primary">Post</span> }
                             @if (p.IsPinned) { <span class="badge badge-warning"><i class="fas fa-thumbtack"></i> Pinned</span> }
                             @if (!p.IsActive) { <span class="badge badge-secondary"><i class="fas fa-eye-slash"></i> Hidden</span> }
+                            @if (p.ShowInBanner) { <span class="badge badge-info" title="@(string.IsNullOrEmpty(p.ImagePath) ? "No picture, so it isn't shown in the banner" : "Its picture slides in the login page banner")"><i class="fas fa-images"></i> Banner@(string.IsNullOrEmpty(p.ImagePath) ? " (no picture)" : "")</span> }
                             <small class="text-muted ml-1 local-time" data-utc="@Utc(p.CreatedAt)">@p.CreatedAt.ToString("MMM d, yyyy HH:mm") UTC</small>
                             @if (p.UpdatedAt.HasValue) { <small class="text-muted">· edited</small> }
                         </div>

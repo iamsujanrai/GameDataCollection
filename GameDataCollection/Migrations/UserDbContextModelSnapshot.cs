@@ -513,6 +513,9 @@ namespace GameDataCollection.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<bool>("ShowInBanner")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Title")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");

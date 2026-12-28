@@ -1,4 +1,6 @@
 ﻿@model GameDataCollection.ViewModels.LoginViewModel
+@using Microsoft.EntityFrameworkCore
+@inject GameDataCollection.DbContext.UserDbContext Db
 @{
     Layout = null;
     // Test accounts shown in the login popup, ONLY when the site's appsettings.json has a "DemoLogins"
@@ -9,6 +11,14 @@
         .ToList();
     // A failed login comes back to this page: open the login popup again
     bool reopenLogin = Context.Request.Method == "POST";
+
+    // Banner at the top of "Chat with us": flyers of the active posts the admin ticked "Show in banner"
+    var banner = await Db.Posts
+        .Where(p => p.IsActive && p.ShowInBanner && p.ImagePath != null)
+        .OrderByDescending(p => p.IsPinned).ThenByDescending(p => p.CreatedAt)
+        .Take(10)
+        .Select(p => new { p.ImagePath, p.Title })
+        .ToListAsync();
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -62,6 +72,32 @@
         .chat-head .dot { position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; border-radius: 50%; background: var(--green); border: 2px solid #fff; }
         .chat-head h1 { font-size: 17px; font-weight: 700; }
         .chat-head small { display: block; font-size: 13px; color: var(--muted); }
+        /* Banner scroller: flyers from the posts (swipe, or it moves on by itself) */
+        .banner { position: relative; background: #0a0414; border-bottom: 1px solid #e4e6eb; }
+        .banner-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -ms-overflow-style: none; scroll-behavior: smooth; }
+        .banner-track::-webkit-scrollbar { display: none; }
+        .banner-slide { flex: 0 0 100%; scroll-snap-align: center; height: 230px; padding: 0; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; cursor: zoom-in; }
+        .banner-slide .bg { position: absolute; inset: -20px; background-size: cover; background-position: center; filter: blur(18px) brightness(.55); }
+        .banner-slide img { position: relative; max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+        @@media (min-width: 560px) { .banner-slide { height: 280px; } }
+        /* Phones: keep the message box on screen under the banner */
+        @@media (max-width: 559px) {
+            .banner-slide { height: 170px; }
+            .chat-body { padding: 14px 14px 10px; }
+            .chat-body .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-top: 12px; margin-right: -14px; padding-right: 14px; }
+            .chat-body .chips::-webkit-scrollbar { display: none; }
+            .chat-body .chip { flex: none; white-space: nowrap; }
+        }
+        .banner-dots { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; gap: 6px; pointer-events: none; }
+        .banner-dots span { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.45); transition: width .2s, background .2s; }
+        .banner-dots span.on { width: 18px; border-radius: 4px; background: #fff; }
+        .banner-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,.35); color: #fff; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+        .banner-nav.prev { left: 8px; } .banner-nav.next { right: 8px; }
+        @@media (hover: none) { .banner-nav { display: none; } }
+        .flyer-view { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.9); display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .flyer-view[hidden] { display: none; }
+        .flyer-view img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
+        .flyer-view button { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; width: 42px; height: 42px; border-radius: 50%; background: rgba(255,255,255,.15); color: #fff; font-size: 18px; }
         .chat-body { flex: 1; padding: 18px 16px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; background: #fff; }
         .msg { align-self: flex-start; max-width: 85%; background: #f0f2f5; border-radius: 18px; padding: 10px 14px; font-size: 16px; line-height: 1.4; }
         .msg:first-child { border-bottom-left-radius: 6px; }
@@ -171,9 +207,30 @@
                 <small>Aliya Lounge · Typically replies within minutes</small>
             </div>
         </div>
+        @if (banner.Count > 0)
+        {
+            <div class="banner" id="banner" aria-roledescription="carousel" aria-label="Offers">
+                <div class="banner-track" id="banner-track">
+                    @foreach (var b in banner)
+                    {
+                        <button type="button" class="banner-slide" data-src="@b.ImagePath" aria-label="@(b.Title ?? "Offer")">
+                            <span class="bg" style="background-image:url('@b.ImagePath')"></span>
+                            <img src="@b.ImagePath" alt="@(b.Title ?? "Offer")" loading="lazy" />
+                        </button>
+                    }
+                </div>
+                @if (banner.Count > 1)
+                {
+                    <button type="button" class="banner-nav prev" aria-label="Previous"><i class="fas fa-chevron-left"></i></button>
+                    <button type="button" class="banner-nav next" aria-label="Next"><i class="fas fa-chevron-right"></i></button>
+                    <div class="banner-dots" id="banner-dots">
+                        @for (var i = 0; i < banner.Count; i++) { <span class="@(i == 0 ? "on" : "")"></span> }
+                    </div>
+                }
+            </div>
+        }
         <div class="chat-body">
-            <div class="msg">Hi there! 👋 Welcome to Aliya Lounge.</div>
-            <div class="msg">Send us a message — no account needed. We'll reply right here.</div>
+            <div class="msg">Hi there! 👋 Welcome to Aliya Lounge. Send us a message — no account needed. We'll reply right here.</div>
             <div class="chips" aria-label="Quick messages">
                 <button type="button" class="chip">I want to play 🎮</button>
                 <button type="button" class="chip">How do I deposit? 💳</button>
@@ -194,6 +251,11 @@
         &nbsp;·&nbsp; New here? <button type="button" data-open="signup-pop">Sign up</button>
     </div>
     <div class="foot">&copy; @DateTime.UtcNow.Year Aliya Lounge</div>
+
+    <div class="flyer-view" id="flyer-view" hidden>
+        <img alt="" />
+        <button type="button" aria-label="Close"><i class="fas fa-times"></i></button>
+    </div>
 
     <!-- Log in popup -->
     <div class="pop" id="login-pop" hidden>
@@ -334,6 +396,32 @@
                     input.focus();
                 });
             });
+
+            // ── Banner scroller: swipe, arrows, dots; moves on every 4 s until the visitor touches it ──
+            (function () {
+                var track = document.getElementById("banner-track");
+                if (!track) return;
+                var slides = track.children, dots = document.querySelectorAll("#banner-dots span");
+                var view = document.getElementById("flyer-view"), viewImg = view.querySelector("img");
+                function current() { return Math.round(track.scrollLeft / track.clientWidth); }
+                function go(i) { track.scrollTo({ left: ((i + slides.length) % slides.length) * track.clientWidth }); }
+                track.addEventListener("scroll", function () {
+                    var c = current();
+                    dots.forEach(function (d, i) { d.classList.toggle("on", i === c); });
+                }, { passive: true });
+                var prev = document.querySelector(".banner-nav.prev"), next = document.querySelector(".banner-nav.next");
+                if (prev) prev.addEventListener("click", function () { stop(); go(current() - 1); });
+                if (next) next.addEventListener("click", function () { stop(); go(current() + 1); });
+                var timer = slides.length > 1 ? setInterval(function () { if (!document.hidden) go(current() + 1); }, 4000) : null;
+                function stop() { if (timer) { clearInterval(timer); timer = null; } }
+                track.addEventListener("pointerdown", stop, { passive: true });
+                track.addEventListener("touchstart", stop, { passive: true });
+                // Tap a flyer to see it full size
+                Array.prototype.forEach.call(slides, function (sl) {
+                    sl.addEventListener("click", function () { stop(); viewImg.src = sl.getAttribute("data-src"); view.hidden = false; });
+                });
+                view.addEventListener("click", function () { view.hidden = true; });
+            })();
 
             // ── Chat with us ──
             var box = document.getElementById("guest-msg"), btn = document.getElementById("guest-send"), err = document.getElementById("guest-err");
