@@ -461,6 +461,11 @@
             updateTop();
             scrollToEnd();
             fillIfShort();
+
+            // Came from the login page's "Chat with us" box: send the message they typed there
+            let first = null;
+            try { first = sessionStorage.getItem("guestFirstMessage"); sessionStorage.removeItem("guestFirstMessage"); } catch { }
+            if (first) { input.value = first; send(); }
         })
         .catch(() => { topEl.textContent = "Could not load messages. Pull down or refresh to try again."; });
 

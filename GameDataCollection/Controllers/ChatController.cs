@@ -162,7 +162,8 @@ namespace GameDataCollection.Controllers
             var users = await _userManager.Users
                 .Where(u => u.Id != adminId)
                 .OrderBy(u => u.FullName)
-                .Select(u => new ChatUserSummary { UserId = u.Id, Name = u.FullName ?? u.Email ?? "User", Email = u.Email, Verified = u.EmailConfirmed })
+                // (a guest from "Chat with us" has no email yet: show their @username there instead)
+                .Select(u => new ChatUserSummary { UserId = u.Id, Name = u.FullName ?? u.Email ?? "User", Email = u.Email ?? "@" + u.UserName, Verified = u.EmailConfirmed })
                 .ToListAsync();
             var usersById = users.ToDictionary(u => u.UserId);
 

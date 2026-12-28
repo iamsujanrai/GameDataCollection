@@ -8,6 +8,13 @@ namespace GameDataCollection.ViewModels
         [Display(Name = "Full Name")]
         public string FullName { get; set; }
 
+        /// <summary>3–20 letters, numbers, _ or . — no spaces; unique (see Services/Usernames).</summary>
+        [Required(ErrorMessage = "Choose a username.")]
+        [StringLength(20, MinimumLength = 3, ErrorMessage = "Use 3–20 characters.")]
+        [RegularExpression("^[A-Za-z0-9_.]+$", ErrorMessage = "Only letters, numbers, _ and . — no spaces.")]
+        [Display(Name = "Username")]
+        public string Username { get; set; }
+
         [Required]
         [EmailAddress]
         public string Email { get; set; }

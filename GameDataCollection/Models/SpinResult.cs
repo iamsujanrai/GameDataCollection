@@ -17,6 +17,7 @@
         public string PrizeLabel { get; set; }
         public decimal PrizeAmount { get; set; }
         public int PrizePoints { get; set; }     // points added to the balance
+        public int PrizeSpins { get; set; }      // free spins given (e.g. "Try Again")
         public int PrizeIndex { get; set; }      // which slice
         public double FinalRotationDeg { get; set; } // degrees to rotate the wheel
     }

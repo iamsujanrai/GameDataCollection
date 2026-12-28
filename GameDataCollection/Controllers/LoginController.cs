@@ -76,7 +76,15 @@ namespace GameDataCollection.Controllers
                 return View(vm);
             }
 
-            var user = await _userManager.FindByNameAsync(vm.Username);
+            // Username or email (older accounts got a username later, so their email still works)
+            var typed = (vm.Username ?? "").Trim();
+            var user = await _userManager.FindByNameAsync(typed);
+            if (user == null && typed.Contains('@'))
+            {
+                var normalized = _userManager.NormalizeEmail(typed);
+                user = await _userManager.Users.Where(u => u.NormalizedEmail == normalized)
+                    .OrderBy(u => u.Id).FirstOrDefaultAsync();
+            }
             if (user == null)
             {
                 _notyf.Error("Invalid username or password!!");

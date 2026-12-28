@@ -38,6 +38,25 @@
                         <input type="hidden" asp-for="Points" />
                     }
                     <div class="form-group">
+                        <label asp-for="BonusSpins"></label>
+                        <input asp-for="BonusSpins" class="form-control" type="number" step="1" min="0" max="10" />
+                        <span asp-validation-for="BonusSpins" class="text-danger"></span>
+                        <small class="form-text text-muted">Free spins the user gets straight away when the wheel lands here, e.g. 1 for "Try Again". Use 0 for none.</small>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-6">
+                            <label asp-for="MinCashout"></label>
+                            <input asp-for="MinCashout" class="form-control" type="number" step="0.01" min="0" placeholder="Not set" />
+                            <span asp-validation-for="MinCashout" class="text-danger"></span>
+                        </div>
+                        <div class="form-group col-6">
+                            <label asp-for="MaxCashout"></label>
+                            <input asp-for="MaxCashout" class="form-control" type="number" step="0.01" min="0" placeholder="Not set" />
+                            <span asp-validation-for="MaxCashout" class="text-danger"></span>
+                        </div>
+                        <small class="form-text text-muted col-12 mt-n2 mb-3">Shown to users in the <b>Rules</b> popup on the Spin page, e.g. "$2 freeplay: min cashout $10, max cashout $20". Leave empty to not show it.</small>
+                    </div>
+                    <div class="form-group">
                         <label asp-for="Weight"></label>
                         <input asp-for="Weight" class="form-control" type="number" />
                         <span asp-validation-for="Weight" class="text-danger"></span>

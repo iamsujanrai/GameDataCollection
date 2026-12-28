@@ -68,9 +68,20 @@ namespace GameDataCollection.Controllers
         {
             vm.FullName = vm.FullName?.Trim() ?? "";
             vm.Email = vm.Email?.Trim() ?? "";
+            vm.Username = vm.Username?.Trim() ?? "";
             vm.ReferralCode = string.IsNullOrWhiteSpace(vm.ReferralCode) ? null : vm.ReferralCode.Trim();
             if (!ModelState.IsValid)
                 return View(vm);
+
+            // Username: right characters, and nobody else has it
+            var nameProblem = Usernames.FormatProblem(vm.Username);
+            if (nameProblem == null && await Usernames.IsTakenAsync(_userManager, vm.Username))
+                nameProblem = $"That username is taken. Try {await Usernames.MakeUniqueAsync(_userManager, vm.Username)}.";
+            if (nameProblem != null)
+            {
+                ModelState.AddModelError(nameof(RegisterViewModel.Username), nameProblem);
+                return View(vm);
+            }
 
             // Referral code is optional, but if one is typed it has to belong to someone
             User? referrer = null;
@@ -99,7 +110,7 @@ namespace GameDataCollection.Controllers
 
                 var user = new User
                 {
-                    UserName = vm.Email,
+                    UserName = vm.Username,
                     Email = vm.Email,
                     FullName = vm.FullName,
                     EmailConfirmed = false   // until they choose to verify it from their profile

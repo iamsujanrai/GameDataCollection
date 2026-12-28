@@ -25,6 +25,14 @@
                         <span asp-validation-for="FullName" class="text-danger"></span>
                     </div>
 
+                    <!-- Username -->
+                    <div class="form-group">
+                        <label asp-for="Username"></label>
+                        <input asp-for="Username" class="form-control" placeholder="e.g. rojin_99" maxlength="20" autocapitalize="none" />
+                        <span asp-validation-for="Username" class="text-danger"></span>
+                        <small class="form-text text-muted">3–20 letters, numbers, _ or . — no spaces. Must be unique.</small>
+                    </div>
+
                     <!-- Email -->
                     <div class="form-group">
                         <label asp-for="Email"></label>

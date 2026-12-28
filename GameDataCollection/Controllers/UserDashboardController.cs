@@ -38,10 +38,11 @@ namespace GameDataCollection.Controllers
             var user = await _userManager.FindByIdAsync(userId);
 
             // Match GameRecord by email
-            var gameRecord = await _db.GamesRecord
+            var userEmail = (user.Email ?? "").ToLower();   // a guest has no email yet
+            var gameRecord = userEmail.Length == 0 ? null : await _db.GamesRecord
                 .Include(g => g.Game)
                 .Include(g => g.State)
-                .FirstOrDefaultAsync(g => g.Email.ToLower() == user.Email.ToLower());
+                .FirstOrDefaultAsync(g => g.Email.ToLower() == userEmail);
 
             var spinHistory = await _spinService.GetSpinHistoryAsync(userId);
             var (freeSpins, grantedSpins) = await _spinService.GetSpinsRemainingAsync(userId);

@@ -79,6 +79,19 @@ namespace GameDataCollection.Services
             };
             _db.SpinHistories.Add(history);
 
+            // "Try Again" style slice: free spin(s) straight away, saved with the spin
+            if (prize.BonusSpins > 0)
+            {
+                _db.UserSpinGrants.Add(new UserSpinGrant
+                {
+                    UserId = userId,
+                    SpinsGranted = prize.BonusSpins,
+                    SpinsUsed = 0,
+                    GrantedAt = DateTime.UtcNow,
+                    Note = "Won on the wheel: " + prize.Label
+                });
+            }
+
             if (prize.Points > 0)
             {
                 // The spin and its points are saved together
@@ -100,6 +113,7 @@ namespace GameDataCollection.Services
                 PrizeLabel = prize.Label,
                 PrizeAmount = prize.Amount,
                 PrizePoints = prize.Points,
+                PrizeSpins = prize.BonusSpins,
                 PrizeIndex = prizeIndex,
                 FinalRotationDeg = 0
             };

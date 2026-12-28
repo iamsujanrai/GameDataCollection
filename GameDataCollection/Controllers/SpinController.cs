@@ -1,6 +1,7 @@
 using GameDataCollection.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace GameDataCollection.Controllers
@@ -24,6 +25,10 @@ namespace GameDataCollection.Controllers
         public async Task<IActionResult> Index(string? theme = null)
         {
             var prizes = await _spinService.GetActiveSpinPrizesAsync();
+
+            // "Rules" popup: the admin's rules text (Spin Settings); each prize's min/max comes with the prizes
+            var db = HttpContext.RequestServices.GetRequiredService<GameDataCollection.DbContext.UserDbContext>();
+            ViewBag.SpinRules = await db.SpinSettings.Select(s => s.RulesText).FirstOrDefaultAsync();
 
             if (User.IsInRole("Admin"))
             {

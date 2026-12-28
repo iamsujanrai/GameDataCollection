@@ -130,6 +130,17 @@ using (var scope = app.Services.CreateScope())
 {
     await SeedData.SeedRolesAndAdmin(scope.ServiceProvider);
     try { await SeedData.SeedSpinDefaults(scope.ServiceProvider); } catch { /* spin tables not yet migrated */ }
+
+    // Accounts from before usernames (username = email) get one from their full name, spaces → "_"
+    var startupLog = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Usernames");
+    try
+    {
+        await GameDataCollection.Services.Usernames.FixLegacyAsync(
+            scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<GameDataCollection.Models.User>>(),
+            scope.ServiceProvider.GetRequiredService<GameDataCollection.DbContext.UserDbContext>(),
+            startupLog);
+    }
+    catch (Exception ex) { startupLog.LogWarning(ex, "Could not give older accounts a username"); }
 }
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

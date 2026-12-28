@@ -93,6 +93,19 @@
         }
         .create:hover { background: #2b9044; }
 
+        /* Chat without an account */
+        .guest { width: 100%; max-width: 380px; margin-top: 14px; background: #fff; border-radius: 16px; padding: 14px 16px 16px;
+                 box-shadow: 0 2px 6px rgba(0,0,0,.06), 0 12px 32px rgba(0,0,0,.08); }
+        .guest h2 { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+        .guest h2 i { color: var(--blue); }
+        .guest p { font-size: 13px; color: var(--muted); margin: 3px 0 10px; }
+        .guest-row { display: flex; gap: 8px; align-items: flex-end; }
+        .guest textarea { flex: 1; min-height: 46px; max-height: 120px; resize: none; border-radius: 12px; border: 1px solid var(--line);
+                          background: #f5f6f7; padding: 12px 14px; font: inherit; font-size: 16px; color: var(--text); }
+        .guest textarea:focus { outline: none; border-color: var(--blue); background: #fff; }
+        .guest button { flex: none; width: 46px; height: 46px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 17px; }
+        .guest button:disabled { opacity: .6; }
+        .guest .gerr { display: none; color: #e41e3f; font-size: 13px; margin-top: 8px; }
         .perks { display: flex; justify-content: center; gap: 18px; margin-top: 22px; color: var(--muted); font-size: 13px; }
         .perks span { display: inline-flex; align-items: center; gap: 6px; }
         .perks i { color: var(--blue); }
@@ -139,6 +152,17 @@
         <a class="create" href="/GameRecord/Create">Create new account</a>
     </div>
 
+    <!-- No account? Chat straight away (a guest account is made when they send) -->
+    <div class="guest" id="guest">
+        <h2><i class="fas fa-comment-dots"></i> Chat with us</h2>
+        <p>No account needed. Send us a message and we'll reply here.</p>
+        <div class="guest-row">
+            <textarea id="guest-msg" rows="1" maxlength="2000" placeholder="Type your message…" aria-label="Your message"></textarea>
+            <button type="button" id="guest-send" aria-label="Send"><i class="fas fa-paper-plane"></i></button>
+        </div>
+        <div class="gerr" id="guest-err"></div>
+    </div>
+
     @if (demoLogins.Count > 0)
     {
         <div class="demo">
@@ -164,6 +188,30 @@
     <div class="foot">&copy; @DateTime.UtcNow.Year Aliya Lounge</div>
 
     <script src="~/plugins/jquery/jquery.min.js"></script>
+    <script>
+        (function () {
+            var box = document.getElementById("guest-msg"), btn = document.getElementById("guest-send"), err = document.getElementById("guest-err");
+            function grow() { box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 120) + "px"; }
+            box.addEventListener("input", grow);
+            box.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } });
+            btn.addEventListener("click", go);
+            async function go() {
+                var text = box.value.trim();
+                if (!text) { box.focus(); return; }
+                btn.disabled = true; err.style.display = "none";
+                try {
+                    var token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+                    var r = await fetch("/Chat/StartGuest", { method: "POST", headers: { "RequestVerificationToken": token }, credentials: "same-origin" });
+                    var d = await r.json().catch(function () { return {}; });
+                    if (!r.ok) throw new Error(d.error || "Could not start the chat. Please try again.");
+                    try { sessionStorage.setItem("guestFirstMessage", text); } catch (_) { }
+                    location.href = "/Chat/Index";
+                } catch (e) {
+                    err.textContent = e.message; err.style.display = "block"; btn.disabled = false;
+                }
+            }
+        })();
+    </script>
     <script>
         (function () {
             var form = document.getElementById("login-form");

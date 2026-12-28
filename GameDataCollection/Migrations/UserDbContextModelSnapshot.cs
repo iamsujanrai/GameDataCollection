@@ -713,12 +713,21 @@ namespace GameDataCollection.Migrations
                     b.Property<decimal>("Amount")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int>("BonusSpins")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
                     b.Property<string>("Label")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("MaxCashout")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("MinCashout")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("Points")
                         .HasColumnType("int");
@@ -747,6 +756,10 @@ namespace GameDataCollection.Migrations
 
                     b.Property<int>("MaxSpinsPerPeriod")
                         .HasColumnType("int");
+
+                    b.Property<string>("RulesText")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
                     b.HasKey("Id");
 

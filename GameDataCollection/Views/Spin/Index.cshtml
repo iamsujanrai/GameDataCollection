@@ -5,6 +5,13 @@
     string theme = ViewBag.Theme as string ?? "classic";   // chosen by the admin in Spin Setup → Theme
     bool xmas = theme == "christmas";
     bool preview = ViewBag.Preview == true;                 // admin looking at a theme; spins aren't real
+
+    // "Rules" popup: admin's rules text (one per line) + each prize's min/max cashout
+    var ruleLines = ((ViewBag.SpinRules as string) ?? "")
+        .Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+    var cashoutPrizes = Model.Where(p => p.MinCashout.HasValue || p.MaxCashout.HasValue).ToList();
+    bool hasRules = ruleLines.Count > 0 || cashoutPrizes.Count > 0;
+    string Money(decimal? v) => v.HasValue ? "$" + v.Value.ToString("0.##") : "—";
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -312,6 +319,44 @@
         }
         .sound-btn.off { color: rgba(255,255,255,.55); }
         .preview-bar ~ .sound-btn { top: 50px; }
+
+        /* Rules button (top left) and popup */
+        .rules-btn {
+            margin: 10px auto 0; height: 36px; padding: 0 16px; border-radius: 18px;
+            border: 1px solid rgba(255,255,255,.3); background: rgba(0,0,0,.25); color: #fff;
+            font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 7px;
+            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        }
+        .rules-sheet .rh button#rulesClose { background: #f0f2f5 !important; color: #65676b !important; box-shadow: none !important; }
+        .rules-back {
+            position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.55);
+            display: flex; align-items: flex-end; justify-content: center;
+        }
+        .rules-back[hidden] { display: none; }
+        .rules-sheet {
+            width: 100%; max-width: 480px; max-height: 85vh; overflow-y: auto;
+            background: #fff; color: #1c1e21; border-radius: 18px 18px 0 0;
+            padding: 18px 18px max(18px, env(safe-area-inset-bottom));
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            animation: rules-up .2s ease-out;
+        }
+        @@media (min-width: 560px) { .rules-back { align-items: center; } .rules-sheet { border-radius: 18px; } }
+        @@keyframes rules-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+        .rules-sheet .rh { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+        .rules-sheet .rh i { width: 36px; height: 36px; border-radius: 50%; background: #fff4d6; color: #c98a00;
+                             display: flex; align-items: center; justify-content: center; font-size: 16px; }
+        .rules-sheet .rh b { flex: 1; font-size: 18px; }
+        .rules-sheet .rh button { width: 34px; height: 34px; border-radius: 50%; border: 0; background: #f0f2f5; color: #65676b; font-size: 16px; cursor: pointer; }
+        .rules-sheet h4 { font-size: 13px; font-weight: 700; color: #65676b; text-transform: uppercase; letter-spacing: .3px; margin: 14px 0 6px; }
+        .rules-sheet ol { margin: 0; padding-left: 20px; }
+        .rules-sheet ol li { font-size: 15px; line-height: 1.45; padding: 3px 0; }
+        .rules-sheet table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        .rules-sheet th { text-align: left; font-size: 12px; color: #65676b; font-weight: 600; padding: 6px 4px; border-bottom: 1px solid #e4e6eb; }
+        .rules-sheet td { padding: 9px 4px; border-bottom: 1px solid #f0f2f5; }
+        .rules-sheet td.n { text-align: right; white-space: nowrap; font-weight: 600; }
+        .rules-sheet th.n { text-align: right; }
+        .rules-sheet .ok { display: block; width: 100%; height: 46px; margin-top: 16px; border: 0; border-radius: 12px;
+                           background: #0084ff; color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
     </style>
 </head>
 <body class="theme-@theme">
@@ -334,6 +379,54 @@
 @if (xmas)
 {
     <button type="button" class="sound-btn" id="soundBtn" aria-label="Turn sound off" title="Sound on"><i class="fas fa-volume-up"></i></button>
+}
+
+@if (hasRules)
+{
+    <div class="rules-back" id="rulesBack" hidden>
+        <div class="rules-sheet" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+            <div class="rh">
+                <i class="fas fa-scroll"></i>
+                <b id="rulesTitle">Spinner &amp; freeplay rules</b>
+                <button type="button" id="rulesClose" aria-label="Close"><i class="fas fa-times"></i></button>
+            </div>
+            @if (ruleLines.Count > 0)
+            {
+                <ol>
+                    @foreach (var line in ruleLines)
+                    {
+                        <li>@line</li>
+                    }
+                </ol>
+            }
+            @if (cashoutPrizes.Count > 0)
+            {
+                <h4>Cashout limits</h4>
+                <table>
+                    <thead><tr><th>Prize</th><th class="n">Min cashout</th><th class="n">Max cashout</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in cashoutPrizes)
+                        {
+                            <tr><td>@p.Label</td><td class="n">@Money(p.MinCashout)</td><td class="n">@Money(p.MaxCashout)</td></tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            <button type="button" class="ok" id="rulesOk">Got it</button>
+        </div>
+    </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {   // the button is further down the page
+            var back = document.getElementById('rulesBack');
+            function open() { back.hidden = false; }
+            function close() { back.hidden = true; }
+            document.getElementById('rulesBtn').addEventListener('click', open);
+            document.getElementById('rulesClose').addEventListener('click', close);
+            document.getElementById('rulesOk').addEventListener('click', close);
+            back.addEventListener('click', function (e) { if (e.target === back) close(); });
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+        });
+    </script>
 }
 
 <!-- Stars, or falling snow at Christmas -->
@@ -383,6 +476,10 @@ else
             <span class="num" id="spinsNum">–</span>
             <span class="txt"><b id="spinsTitle">Spins available</b><small id="spinsSub"></small></span>
         </div>
+        @if (hasRules)
+        {
+            <button type="button" class="rules-btn" id="rulesBtn" aria-haspopup="dialog"><i class="fas fa-scroll"></i> Spinner &amp; freeplay rules</button>
+        }
     </div>
 
     <!-- Wheel -->
@@ -594,7 +691,7 @@ else
 
     // ── Prize data ───────────────────────────────────────────
     const items = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
-        Model.Select(p => new { title = p.Label, amount = p.Amount, points = p.Points })));
+        Model.Select(p => new { title = p.Label, amount = p.Amount, points = p.Points, spins = p.BonusSpins })));
 
     const wheelCv  = document.getElementById('wheel');
     const frameCv  = document.getElementById('frame');
@@ -652,6 +749,7 @@ else
                                : ['\u{2B50}', '\u{1F525}', '\u{1F4AF}'];                 // star, fire, 100
     const LOSE_ICON     = XMAS ? '\u{1F976}' : '\u{1F61E}';                              // cold face / sad face
     const POINTS_ICON   = '\u{1F4B0}';                                                   // money bag (points prizes)
+    const SPIN_ICON     = '\u{1F504}';                                                   // arrows (free spin, e.g. Try Again)
 
     // Split "$5 Free Play" into a big headline and a small sub-line
     function parseLabel(label) {
@@ -674,18 +772,20 @@ else
             const label  = it.title || '';
             const amount = Number(it.amount) || 0;
             const points = Number(it.points) || 0;
+            const spins  = Number(it.spins) || 0;
             const parts  = parseLabel(label);
-            const isLoss = amount <= 0 && points <= 0 && !/%/.test(label);
+            const isLoss = amount <= 0 && points <= 0 && spins <= 0 && !/%/.test(label);
 
             let icon;
             if (isLoss)              icon = LOSE_ICON;
+            else if (amount <= 0 && points <= 0 && spins > 0) icon = SPIN_ICON;
             else if (amount <= 0 && points > 0) icon = POINTS_ICON;
             else if (/%/.test(label)) icon = PERCENT_ICONS[percent++ % PERCENT_ICONS.length];
             else                      icon = MONEY_ICONS[money++ % MONEY_ICONS.length];
 
             if (!isLoss && amount > bestAmount) { bestAmount = amount; bestIdx = i; }
 
-            return { label, amount, points, icon, isLoss, lucky: false, ...parts };
+            return { label, amount, points, spins, icon, isLoss, lucky: false, ...parts };
         });
 
         // Mark the biggest prize so it gets the LUCKY PRIZE ribbon
@@ -1021,7 +1121,7 @@ else
         if (PREVIEW) {
             // Admin preview: land on a random slice, nothing is saved
             const idx = Math.floor(Math.random() * segments.length);
-            data = { prizeIndex: idx, prizeLabel: segments[idx].label, prizeAmount: segments[idx].amount, prizePoints: segments[idx].points };
+            data = { prizeIndex: idx, prizeLabel: segments[idx].label, prizeAmount: segments[idx].amount, prizePoints: segments[idx].points, prizeSpins: segments[idx].spins };
         } else {
         const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
         try {
@@ -1047,7 +1147,8 @@ else
         }
 
         // The spin is used up on the server; show the new count while the wheel turns
-        refreshSpins(false);
+        // (a free-spin slice waits until it lands, so the count doesn't give the result away)
+        if (!(Number(data.prizeSpins) > 0)) refreshSpins(false);
         }
 
         // Land the winning slice under the pointer
@@ -1068,14 +1169,28 @@ else
         setTimeout(() => {
             // A zero-amount slice (e.g. "Better Luck Next Time") isn't a win
             const pts   = Number(data.prizePoints) || 0;
+            const freeSpins = Number(data.prizeSpins) || 0;
+            if (freeSpins > 0 && !(Number(data.prizeAmount) > 0) && pts === 0) {
+                // "Try Again": a free spin straight away
+                XmasSound.win();
+                statusEl.textContent = '🎁 Free spin! Spin again';
+                winnerEl.textContent = `${data.prizeLabel} — you got ${freeSpins} free spin${freeSpins === 1 ? '' : 's'}!`;
+                winnerEl.className   = '';
+                isSpinning = false;
+                if (PREVIEW) { syncSpinButton(); return; }
+                refreshSpins(false).then(() => renderSpins(true));
+                return;
+            }
             const isWin = Number(data.prizeAmount) > 0 || pts > 0 || /%/.test(data.prizeLabel || '');
             if (isWin) XmasSound.win(); else XmasSound.lose();
             statusEl.textContent = isWin ? (XMAS ? '🎄 Ho ho ho! Congratulations!' : '🎉 Congratulations!') : '😔 Not this time';
             winnerEl.textContent = isWin ? `You won: ${data.prizeLabel}!` : `${data.prizeLabel}`;
             if (pts > 0 && !/point/i.test(data.prizeLabel || '')) winnerEl.textContent += ` (+${pts.toLocaleString()} points)`;
+            if (freeSpins > 0) winnerEl.textContent += ` + ${freeSpins} free spin${freeSpins === 1 ? '' : 's'}`;
             winnerEl.className   = '';
             isSpinning = false;
             syncSpinButton();
+            if (freeSpins > 0 && !PREVIEW) refreshSpins(false).then(() => renderSpins(true));
         }, 5200);
     }
 

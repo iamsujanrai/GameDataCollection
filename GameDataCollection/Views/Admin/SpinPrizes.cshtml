@@ -23,6 +23,8 @@
                             {
                                 <th>Points</th>
                             }
+                            <th>Free spins</th>
+                            <th>Cashout (min – max)</th>
                             <th>Weight</th>
                             <th>Probability</th>
                             <th>Status</th>
@@ -46,6 +48,8 @@
                                 {
                                     <td>@(prize.Points > 0 ? prize.Points.ToString("N0") : "—")</td>
                                 }
+                                <td>@(prize.BonusSpins > 0 ? "+" + prize.BonusSpins + (prize.BonusSpins == 1 ? " spin" : " spins") : "—")</td>
+                                <td>@(prize.MinCashout.HasValue || prize.MaxCashout.HasValue ? (prize.MinCashout.HasValue ? "$" + prize.MinCashout.Value.ToString("0.##") : "—") + " – " + (prize.MaxCashout.HasValue ? "$" + prize.MaxCashout.Value.ToString("0.##") : "—") : "—")</td>
                                 <td>@prize.Weight</td>
                                 <td>
                                     <span class="badge badge-info p-1">@pct%</span>

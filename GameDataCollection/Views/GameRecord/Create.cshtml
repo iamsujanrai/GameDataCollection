@@ -67,6 +67,8 @@
         .field.invalid .control input { border-color: var(--red); background: #fff; }
         .field.invalid .control input:focus { box-shadow: 0 0 0 3px rgba(217,48,37,.15); }
         .err { display: block; color: var(--red); font-size: 13px; margin: 5px 4px 0; }
+        .hint-line { display: block; color: var(--muted, #65676b); font-size: 12px; margin: 4px 4px 0; }
+        .field.invalid .hint-line { display: none; }
         .err:empty { display: none; }
         .hint { display: block; color: var(--muted); font-size: 12px; margin: 5px 4px 0; }
         .field.invalid .hint { display: none; }
@@ -162,6 +164,16 @@
                 <span asp-validation-for="FullName" class="err"></span>
             </div>
 
+            <div class="field@(Err("Username"))">
+                <div class="control">
+                    <i class="fas fa-at lead"></i>
+                    <input asp-for="Username" type="text" placeholder="Username (e.g. rojin_99)" autocomplete="username"
+                           autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" required />
+                </div>
+                <span asp-validation-for="Username" class="err"></span>
+                <small class="hint-line" id="username-hint">3–20 letters, numbers, _ or . — no spaces</small>
+            </div>
+
             <div class="field@(Err("Email"))">
                 <div class="control">
                     <i class="fas fa-envelope lead"></i>
@@ -218,6 +230,7 @@
             var form = document.getElementById("signup-form");
             var name = document.getElementById("FullName");
             var email = document.getElementById("Email");
+            var uname = document.getElementById("Username");
             var pw = document.getElementById("Password");
             var pw2 = document.getElementById("ConfirmPassword");
             var refCode = document.getElementById("ReferralCode");
@@ -226,7 +239,7 @@
 
             // Start on the first empty or wrong field
             // (not when we're showing "you already have an account" — don't pop the keyboard over it)
-            var firstBad = document.querySelector(".field.invalid input") || [name, email, pw, pw2].find(function (i) { return !i.value; });
+            var firstBad = document.querySelector(".field.invalid input") || [name, uname, email, pw, pw2].find(function (i) { return !i.value; });
             if (firstBad && !document.getElementById("exists")) firstBad.focus();
 
             // Show / hide password
@@ -254,8 +267,23 @@
             pw.addEventListener("input", checkMatch);
             pw2.addEventListener("input", checkMatch);
 
+            // Username: suggested from the full name until they type their own; spaces become "_",
+            // anything else that isn't a letter, number, "_" or "." is dropped as they type
+            function cleanName(t) {
+                return t.normalize("NFD").replace(/[\s-]+/g, "_").replace(/[^A-Za-z0-9_.]/g, "").replace(/_{2,}/g, "_").slice(0, 20);
+            }
+            var unameTouched = !!uname.value;
+            uname.addEventListener("input", function () {
+                unameTouched = true;
+                var c = cleanName(uname.value);
+                if (c !== uname.value) uname.value = c;
+            });
+            name.addEventListener("input", function () {
+                if (!unameTouched) uname.value = cleanName(name.value.trim()).replace(/^[_.]+|[_.]+$/g, "");
+            });
+
             // Clear a field's server error once the user edits it
-            [name, email, pw, pw2, refCode].forEach(function (i) {
+            [name, uname, email, pw, pw2, refCode].forEach(function (i) {
                 i.addEventListener("input", function () {
                     var f = i.closest(".field");
                     f.classList.remove("invalid");
@@ -274,6 +302,7 @@
             form.addEventListener("submit", function (e) {
                 var bad = null;
                 if (!name.value.trim()) { fail(name, "Please enter your full name."); bad = bad || name; }
+                if (!/^[A-Za-z0-9_.]{3,20}$/.test(uname.value)) { fail(uname, "Use 3–20 letters, numbers, _ or . (no spaces)."); bad = bad || uname; }
                 if (!/^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/.test(email.value.trim())) { fail(email, "Please enter a valid email address."); bad = bad || email; }
                 if (!passwordOk()) { fail(pw, "Please choose a password."); bad = bad || pw; }
                 if (!checkMatch()) { fail(pw2, pw2.value ? "" : "Please confirm your password."); bad = bad || pw2; }   // a mismatch is already shown live

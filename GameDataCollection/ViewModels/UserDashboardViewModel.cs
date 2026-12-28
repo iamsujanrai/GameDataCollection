@@ -6,6 +6,13 @@ namespace GameDataCollection.ViewModels
     {
         public string FullName { get; set; }
         public string Email { get; set; }
+        public string? Username { get; set; }
+
+        /// <summary>Made from the login page's "Chat with us" and not set up yet (no email/password).</summary>
+        public bool IsGuest { get; set; }
+
+        /// <summary>The user hasn't used their one-time edit of username / full name / email yet.</summary>
+        public bool CanEditDetails { get; set; }
         /// <summary>The user entered the code we emailed them (optional).</summary>
         public bool EmailVerified { get; set; }
         public int SpinsRemainingToday { get; set; }

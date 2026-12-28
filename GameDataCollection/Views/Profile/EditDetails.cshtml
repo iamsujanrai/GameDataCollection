@@ -1,0 +1,106 @@
+@model GameDataCollection.ViewModels.EditDetailsViewModel
+@{
+    ViewData["Title"] = "Edit details";
+    Layout = null;          // standalone, like Profile
+    string Err(string key) => ViewData.ModelState.TryGetValue(key, out var e) && e.Errors.Count > 0 ? " invalid" : "";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <title>@(Model.IsGuest ? "Set up your account" : "Edit details") - Aliya Lounge</title>
+    <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
+    <style>
+        :root { --blue: #0084ff; --text: #050505; --muted: #65676b; --line: #dddfe2; --bg: #f0f2f5; --red: #e41e3f; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+        header { display: flex; align-items: center; gap: 10px; padding: max(10px, env(safe-area-inset-top)) 12px 10px; background: #fff; border-bottom: 1px solid #e4e6eb; position: sticky; top: 0; }
+        header a { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--text); background: #f0f2f5; text-decoration: none; }
+        header h1 { font-size: 18px; font-weight: 700; }
+        .wrap { max-width: 480px; margin: 0 auto; padding: 16px 16px 40px; }
+        .note { background: #fff4d6; color: #7a5600; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.4; display: flex; gap: 10px; margin-bottom: 14px; }
+        .note i { margin-top: 2px; }
+        .card { background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+        .field { margin-bottom: 14px; }
+        label { display: block; font-size: 14px; font-weight: 600; margin: 0 2px 6px; }
+        input { width: 100%; height: 48px; border-radius: 12px; border: 1px solid var(--line); background: #f5f6f7; padding: 0 14px; font: inherit; font-size: 16px; color: var(--text); }
+        input:focus { outline: none; border-color: var(--blue); background: #fff; }
+        .field.invalid input { border-color: var(--red); background: #fff5f6; }
+        .err { display: block; color: var(--red); font-size: 13px; margin: 5px 2px 0; }
+        .hint { display: block; color: var(--muted); font-size: 12px; margin: 5px 2px 0; }
+        .field.invalid .hint { display: none; }
+        .summary { color: var(--red); font-size: 14px; margin-bottom: 10px; }
+        .summary ul { padding-left: 18px; }
+        .save { width: 100%; height: 50px; border: 0; border-radius: 12px; background: var(--blue); color: #fff; font-size: 17px; font-weight: 700; cursor: pointer; margin-top: 6px; }
+        .save:disabled { opacity: .6; }
+    </style>
+</head>
+<body>
+<header>
+    <a href="/Profile/Index" aria-label="Back"><i class="fas fa-arrow-left"></i></a>
+    <h1>@(Model.IsGuest ? "Set up your account" : "Edit details")</h1>
+</header>
+<div class="wrap">
+    <div class="note">
+        <i class="fas fa-exclamation-circle"></i>
+        <span>You can change these <b>only once</b>. After you save, message us in Chats if anything needs changing again.</span>
+    </div>
+    <form method="post" action="/Profile/EditDetails" class="card" id="details-form" novalidate>
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="summary"></div>
+
+        <div class="field@(Err("Username"))">
+            <label asp-for="Username"></label>
+            <input asp-for="Username" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="e.g. rojin_99" />
+            <span asp-validation-for="Username" class="err"></span>
+            <small class="hint">3–20 letters, numbers, _ or . — no spaces</small>
+        </div>
+        <div class="field@(Err("FullName"))">
+            <label asp-for="FullName"></label>
+            <input asp-for="FullName" maxlength="100" autocomplete="name" placeholder="Your full name" />
+            <span asp-validation-for="FullName" class="err"></span>
+        </div>
+        <div class="field@(Err("Email"))">
+            <label asp-for="Email"></label>
+            <input asp-for="Email" type="email" maxlength="256" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="email" placeholder="you@example.com" />
+            <span asp-validation-for="Email" class="err"></span>
+            <small class="hint">Used to reset your password. A new email needs verifying again.</small>
+        </div>
+        @if (Model.NeedsPassword)
+        {
+            <div class="field@(Err("Password"))">
+                <label asp-for="Password">Password</label>
+                <input asp-for="Password" autocomplete="new-password" maxlength="100" placeholder="Choose a password" />
+                <span asp-validation-for="Password" class="err"></span>
+                <small class="hint">So you can log in on any phone with your username or email.</small>
+            </div>
+            <div class="field@(Err("ConfirmPassword"))">
+                <label asp-for="ConfirmPassword"></label>
+                <input asp-for="ConfirmPassword" autocomplete="new-password" maxlength="100" placeholder="Type it again" />
+                <span asp-validation-for="ConfirmPassword" class="err"></span>
+            </div>
+        }
+        <button type="submit" class="save" id="save-btn">Save</button>
+    </form>
+</div>
+<script>
+    (function () {
+        var form = document.getElementById("details-form"), uname = document.getElementById("Username"), btn = document.getElementById("save-btn");
+        // Spaces become "_", other characters that aren't allowed are dropped as they type
+        uname.addEventListener("input", function () {
+            var c = uname.value.normalize("NFD").replace(/[\s-]+/g, "_").replace(/[^A-Za-z0-9_.]/g, "").replace(/_{2,}/g, "_").slice(0, 20);
+            if (c !== uname.value) uname.value = c;
+        });
+        form.addEventListener("submit", function (e) {
+            if (!confirm("Save these details? You can only do this once.")) { e.preventDefault(); return; }
+            btn.disabled = true; btn.textContent = "Saving…";
+        });
+        window.addEventListener("pageshow", function () { btn.disabled = false; btn.textContent = "Save"; });
+    })();
+</script>
+</body>
+</html>

@@ -72,8 +72,8 @@
                             int spinsLeft = Model.SpinsRemainingByUserId.TryGetValue(user.Id, out var s) ? s : 0;
                             int points = Model.PointsByUserId.TryGetValue(user.Id, out var pts) ? pts : 0;
                             <tr>
-                                <td>@user.FullName</td>
-                                <td>@user.Email</td>
+                                <td>@user.FullName<br /><small class="text-muted">@@@user.UserName</small></td>
+                                <td>@(user.Email ?? "—")</td>
                                 <td>@user.PhoneNumber</td>
                                 <td>
                                     <span class="badge badge-@(spinsLeft > 0 ? "success" : "danger") p-1">
@@ -96,6 +96,10 @@
                                     }
                                 </td>
                                 <td>
+                                    <a asp-action="EditUserDetails" asp-route-id="@user.Id" asp-route-page="@Model.CurrentPage" asp-route-search="@Model.Search"
+                                       class="btn btn-xs btn-secondary">
+                                        <i class="fas fa-user-edit"></i> Edit
+                                    </a>
                                     <a asp-action="GrantSpins" asp-route-userId="@user.Id"
                                        class="btn btn-xs btn-info">
                                         <i class="fas fa-gift"></i> Grant Spins

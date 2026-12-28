@@ -69,6 +69,12 @@
         .verify-form { margin: 0; }
         .verify-btn { flex-shrink: 0; background: #0084ff; color: #fff; font-size: 14px; font-weight: 700; padding: 7px 16px; border-radius: 18px; }
         .verify-btn:active { background: #0066cc; }
+        .guest-setup { display: flex; align-items: center; gap: 12px; margin: 14px 0 0; padding: 14px; border-radius: 14px;
+                       background: linear-gradient(135deg, #0084ff, #a033ff); color: #fff; text-decoration: none; }
+        .guest-setup > i:first-child { font-size: 22px; }
+        .guest-setup span { flex: 1; min-width: 0; }
+        .guest-setup b { display: block; font-size: 15px; }
+        .guest-setup small { display: block; font-size: 13px; opacity: .9; margin-top: 2px; }
 
         /* ── Spins ── */
         .spins { display: flex; align-items: center; gap: 14px; padding: 16px; }
@@ -128,11 +134,17 @@
     <div class="hero">
         <div class="avatar">@(string.IsNullOrEmpty(initials) ? "?" : initials)</div>
         <h2>@name</h2>
-        @if (!string.IsNullOrEmpty(Model.FullName))
-        {
-            <p>@Model.Email</p>
-        }
+        <p>@@@Model.Username@(string.IsNullOrEmpty(Model.Email) ? "" : " · " + Model.Email)</p>
     </div>
+
+    @if (Model.IsGuest)
+    {
+        <a class="guest-setup" href="/Profile/EditDetails">
+            <i class="fas fa-user-shield"></i>
+            <span><b>Finish setting up your account</b><small>Add your username, email and a password so you can log in on any phone. You can do this once.</small></span>
+            <i class="fas fa-chevron-right"></i>
+        </a>
+    }
 
     <!-- Spins -->
     <div class="card">
@@ -175,6 +187,7 @@
     <!-- Account -->
     <div class="label">Account</div>
     <div class="card">
+        <div class="item"><span class="ico" style="background:#a033ff"><i class="fas fa-at"></i></span><span class="txt"><b>Username</b></span><span class="val">@Model.Username</span></div>
         <div class="item"><span class="ico" style="background:#0084ff"><i class="fas fa-envelope"></i></span><span class="txt"><b>Email</b></span><span class="val">@(Model.Email ?? "—")</span></div>
         @if (Model.EmailVerified)
         {
@@ -192,6 +205,20 @@
         @if (Model.AccountCreatedAt.HasValue)
         {
             <div class="item"><span class="ico" style="background:#31a24c"><i class="fas fa-calendar-check"></i></span><span class="txt"><b>Account created</b></span><span class="val local-date" data-utc="@Utc(Model.AccountCreatedAt.Value)">@Model.AccountCreatedAt.Value.ToString("MMM d, yyyy")</span></div>
+        }
+        @if (Model.CanEditDetails)
+        {
+            <a class="item" href="/Profile/EditDetails">
+                <span class="ico" style="background:#65676b"><i class="fas fa-user-edit"></i></span>
+                <span class="txt"><b>Edit username, name &amp; email</b><small>You can change these once</small></span><i class="fas fa-chevron-right chev"></i>
+            </a>
+        }
+        else
+        {
+            <div class="item">
+                <span class="ico" style="background:#bcc0c4"><i class="fas fa-lock"></i></span>
+                <span class="txt"><b>Details already changed</b><small>Message us in Chats if they need changing again</small></span>
+            </div>
         }
     </div>
 
@@ -363,6 +390,10 @@
         toastEl.classList.add("show");
         clearTimeout(toastTimer);
         toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 1800);
+    }
+    @if (TempData["ProfileToast"] is string profileToast)
+    {
+        <text>setTimeout(function () { toast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(profileToast))); }, 300);</text>
     }
     function copyText(text) {
         if (navigator.clipboard && window.isSecureContext)

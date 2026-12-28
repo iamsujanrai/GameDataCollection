@@ -72,11 +72,23 @@ namespace GameDataCollection.Controllers
         [HttpPost]
         public async Task<IActionResult> Register(RegisterViewModel model)
         {
+            model.Username = model.Username?.Trim() ?? "";
+            if (ModelState.IsValid)
+            {
+                var problem = Usernames.FormatProblem(model.Username);
+                if (problem == null && await Usernames.IsTakenAsync(_userManager, model.Username))
+                    problem = $"That username is taken. Try {await Usernames.MakeUniqueAsync(_userManager, model.Username)}.";
+                if (problem != null)
+                {
+                    ModelState.AddModelError(nameof(RegisterViewModel.Username), problem);
+                    return View(model);
+                }
+            }
             if (ModelState.IsValid)
             {
                 var user = new User
                 {
-                    UserName = model.Email,
+                    UserName = model.Username,
                     Email = model.Email,
                     FullName = model.FullName,
                     EmailConfirmed = true
@@ -99,6 +111,44 @@ namespace GameDataCollection.Controllers
 
             return View(model);
         }
+        // ── Edit a user's username / full name / email (admin: any number of times) ──
+        [HttpGet]
+        public async Task<IActionResult> EditUserDetails(string id, int page = 1, string? search = null)
+        {
+            var user = await _userManager.FindByIdAsync(id ?? "");
+            if (user == null) return NotFound();
+            ViewBag.Page = page; ViewBag.Search = search;
+            ViewBag.SelfEdited = !await AccountDetails.CanSelfEditAsync(_db, user.Id);
+            return View(new EditDetailsViewModel { UserId = user.Id, Username = user.UserName, FullName = user.FullName, Email = user.Email });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EditUserDetails(EditDetailsViewModel vm, int page = 1, string? search = null)
+        {
+            var user = await _userManager.FindByIdAsync(vm.UserId ?? "");
+            if (user == null) return NotFound();
+            vm.Username = vm.Username?.Trim();
+            vm.FullName = vm.FullName?.Trim();
+            vm.Email = vm.Email?.Trim();
+            ViewBag.Page = page; ViewBag.Search = search;
+            ViewBag.SelfEdited = !await AccountDetails.CanSelfEditAsync(_db, user.Id);
+
+            // Email can stay empty for a guest who hasn't added one yet
+            foreach (var (field, error) in await AccountDetails.ValidateAsync(_userManager, user.Id, vm.Username, vm.FullName, vm.Email, emailRequired: !string.IsNullOrEmpty(user.Email)))
+                ModelState.AddModelError(field, error);
+            if (!ModelState.IsValid) return View(vm);
+
+            var result = await AccountDetails.ApplyAsync(_userManager, user, vm.Username!, vm.FullName!, vm.Email);
+            if (!result.Succeeded)
+            {
+                foreach (var e in result.Errors) ModelState.AddModelError(string.Empty, e.Description);
+                return View(vm);
+            }
+            _notyf.Success("Details saved.");
+            return RedirectToAction(nameof(UserList), new { page, search });
+        }
+
         public async Task<IActionResult> UserList(int page = 1, string? search = null)
         {
             int pageSize = 10;
@@ -106,7 +156,7 @@ namespace GameDataCollection.Controllers
             var query = _userManager.Users.AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(search))
-                query = query.Where(u => u.FullName.Contains(search) || u.Email.Contains(search));
+                query = query.Where(u => u.FullName.Contains(search) || u.Email.Contains(search) || u.UserName.Contains(search));
 
             var totalUsers = await query.CountAsync();
 
@@ -290,7 +340,8 @@ namespace GameDataCollection.Controllers
             {
                 Id = setting.Id,
                 CooldownHours = setting.CooldownHours,
-                MaxSpinsPerPeriod = setting.MaxSpinsPerPeriod
+                MaxSpinsPerPeriod = setting.MaxSpinsPerPeriod,
+                RulesText = setting.RulesText
             };
             return View(vm);
         }
@@ -309,6 +360,7 @@ namespace GameDataCollection.Controllers
             }
             setting.CooldownHours = vm.CooldownHours;
             setting.MaxSpinsPerPeriod = vm.MaxSpinsPerPeriod;
+            setting.RulesText = string.IsNullOrWhiteSpace(vm.RulesText) ? null : vm.RulesText.Trim();
             await _db.SaveChangesAsync();
 
             _notyf.Success("Spin settings saved.");
@@ -330,6 +382,7 @@ namespace GameDataCollection.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateSpinPrize(SpinPrizeViewModel vm)
         {
+            CheckCashoutRange(vm);
             if (!ModelState.IsValid) return View(vm);
 
             _db.SpinPrizes.Add(new SpinPrize
@@ -337,6 +390,9 @@ namespace GameDataCollection.Controllers
                 Label = vm.Label,
                 Amount = vm.Amount,
                 Points = vm.Points,
+                BonusSpins = vm.BonusSpins,
+                MinCashout = vm.MinCashout,
+                MaxCashout = vm.MaxCashout,
                 Weight = vm.Weight,
                 SortOrder = vm.SortOrder,
                 IsActive = vm.IsActive
@@ -358,6 +414,9 @@ namespace GameDataCollection.Controllers
                 Label = prize.Label,
                 Amount = prize.Amount,
                 Points = prize.Points,
+                BonusSpins = prize.BonusSpins,
+                MinCashout = prize.MinCashout,
+                MaxCashout = prize.MaxCashout,
                 Weight = prize.Weight,
                 SortOrder = prize.SortOrder,
                 IsActive = prize.IsActive
@@ -369,6 +428,7 @@ namespace GameDataCollection.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> EditSpinPrize(SpinPrizeViewModel vm)
         {
+            CheckCashoutRange(vm);
             if (!ModelState.IsValid) return View(vm);
 
             var prize = await _db.SpinPrizes.FindAsync(vm.Id);
@@ -377,6 +437,9 @@ namespace GameDataCollection.Controllers
             prize.Label = vm.Label;
             prize.Amount = vm.Amount;
             prize.Points = vm.Points;
+            prize.BonusSpins = vm.BonusSpins;
+            prize.MinCashout = vm.MinCashout;
+            prize.MaxCashout = vm.MaxCashout;
             prize.Weight = vm.Weight;
             prize.SortOrder = vm.SortOrder;
             prize.IsActive = vm.IsActive;
@@ -384,6 +447,12 @@ namespace GameDataCollection.Controllers
 
             _notyf.Success("Prize updated.");
             return RedirectToAction(nameof(SpinPrizes));
+        }
+
+        private void CheckCashoutRange(SpinPrizeViewModel vm)
+        {
+            if (vm.MinCashout.HasValue && vm.MaxCashout.HasValue && vm.MaxCashout < vm.MinCashout)
+                ModelState.AddModelError(nameof(vm.MaxCashout), "Max cashout can't be less than min cashout.");
         }
 
         [HttpPost]

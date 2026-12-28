@@ -19,6 +19,18 @@ namespace GameDataCollection.ViewModels
         [Display(Name = "Points")]
         public int Points { get; set; }
 
+        [Range(0, 10, ErrorMessage = "Free spins must be between 0 and 10.")]
+        [Display(Name = "Free spins")]
+        public int BonusSpins { get; set; }
+
+        [Range(0, 100000, ErrorMessage = "Min cashout must be between 0 and 100000.")]
+        [Display(Name = "Min cashout ($)")]
+        public decimal? MinCashout { get; set; }
+
+        [Range(0, 100000, ErrorMessage = "Max cashout must be between 0 and 100000.")]
+        [Display(Name = "Max cashout ($)")]
+        public decimal? MaxCashout { get; set; }
+
         [Required]
         [Range(1, 1000, ErrorMessage = "Weight must be between 1 and 1000.")]
         [Display(Name = "Weight (higher = more likely)")]
