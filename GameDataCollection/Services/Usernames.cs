@@ -42,6 +42,9 @@ namespace GameDataCollection.Services
         /// <summary>A valid username made from a name ("Rojin Bastola" → "Rojin_Bastola"), or the email before @.</summary>
         public static string Suggest(string? fullName, string? email)
         {
+            // Some people typed their email as their name: use the part before @
+            var nameAt = (fullName ?? "").IndexOf('@');
+            if (nameAt > 0) fullName = fullName![..nameAt];
             var fromName = Clean(fullName);
             if (fromName.Length >= MinLength) return fromName;
             var at = (email ?? "").IndexOf('@');
@@ -106,7 +109,18 @@ namespace GameDataCollection.Services
                 else if (char.IsWhiteSpace(ch) || ch == '-') sb.Append('_');
             }
             var s = Regex.Replace(sb.ToString(), "_{2,}", "_").Trim('_', '.');
-            return s.Length > MaxLength ? s[..MaxLength].TrimEnd('_', '.') : s;
+            if (s.Length <= MaxLength) return s;
+
+            // Too long: keep whole words from the start ("Christopher_Alexander_Smith" → "Christopher"),
+            // or cut a single long word
+            var kept = "";
+            foreach (var word in s.Split('_', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var next = kept.Length == 0 ? word : kept + "_" + word;
+                if (next.Length > MaxLength) break;
+                kept = next;
+            }
+            return kept.Length >= MinLength ? kept : s[..MaxLength].TrimEnd('_', '.');
         }
     }
 }
