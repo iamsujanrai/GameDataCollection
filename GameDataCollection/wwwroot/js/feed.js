@@ -47,10 +47,10 @@
         var av = head.appendChild(el("div", "avatar"));
         var logo = av.appendChild(el("img"));
         logo.src = "/icons/logo-256.png";
-        logo.alt = "Aliya Lounge";
+        logo.alt = "Aliyah Lounge";
         logo.style.cssText = "width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block";
         var who = el("div", "who");
-        who.appendChild(el("b", null, "Aliya Lounge"));
+        who.appendChild(el("b", null, "Aliyah Lounge"));
         var small = el("small");
         var t = el("span", "ago");
         t.dataset.utc = p.createdAtUtc;

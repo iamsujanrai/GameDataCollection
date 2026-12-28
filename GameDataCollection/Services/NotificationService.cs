@@ -68,7 +68,7 @@ namespace GameDataCollection.Services
                 var name = string.IsNullOrWhiteSpace(newUser.FullName) ? "A friend" : newUser.FullName.Trim();
                 await AddForUserAsync(referrer.UserId, Notification.KindReferral,
                     $"{name} joined with your referral code 🎉",
-                    "Thanks for inviting your friends to Aliya Lounge!",
+                    "Thanks for inviting your friends to Aliyah Lounge!",
                     "/Profile/Index#referred");
             }
             catch

@@ -15,10 +15,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Aliya Lounge" />
+    <meta name="apple-mobile-web-app-title" content="Aliyah Lounge" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <title>Profile - Aliya Lounge</title>
+    <title>Profile - Aliyah Lounge</title>
     <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
     <style>
         :root { --blue: #0084ff; --text: #050505; --muted: #65676b; --line: #e4e6eb; --bg: #f0f2f5; }
@@ -339,7 +339,7 @@
     <div class="card">
         <button class="item" type="button" data-install="row" hidden>
             <span class="ico" style="background:linear-gradient(135deg,#0084ff,#a033ff)"><i class="fas fa-mobile-alt"></i></span>
-            <span class="txt"><b>Add to home screen</b><small>Install Aliya Lounge on your phone</small></span><i class="fas fa-chevron-right chev"></i>
+            <span class="txt"><b>Add to home screen</b><small>Install Aliyah Lounge on your phone</small></span><i class="fas fa-chevron-right chev"></i>
         </button>
         <a class="item" href="/UserDashboard/ChangePassword">
             <span class="ico" style="background:#65676b"><i class="fas fa-key"></i></span>
@@ -422,9 +422,9 @@
     if (share) share.addEventListener("click", function () {
         var link = share.dataset.link;
         var code = document.querySelector(".ref-code").textContent.trim();
-        var text = "Join me on Aliya Lounge! Sign up with my referral code " + code + ".";
+        var text = "Join me on Aliyah Lounge! Sign up with my referral code " + code + ".";
         if (navigator.share) {
-            navigator.share({ title: "Aliya Lounge", text: text, url: link }).catch(function () { });
+            navigator.share({ title: "Aliyah Lounge", text: text, url: link }).catch(function () { });
         } else {
             copyText(link).then(function () { toast("Invite link copied"); }, function () { toast("Couldn't copy the link"); });
         }

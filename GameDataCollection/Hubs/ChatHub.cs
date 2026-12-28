@@ -144,7 +144,7 @@ namespace GameDataCollection.Hubs
         {
             if (Context.User!.IsInRole("Admin"))
             {
-                _push.QueueToUsers(new[] { chatMessage.ReceiverId }, "New message from Aliya Lounge",
+                _push.QueueToUsers(new[] { chatMessage.ReceiverId }, "New message from Aliyah Lounge",
                     string.IsNullOrWhiteSpace(chatMessage.Message) ? "📷 Photo" : chatMessage.Message, "/Chat/Index");
                 return;
             }

@@ -1,5 +1,5 @@
 @{
-    ViewData["Title"] = "Aliya Lounge Chat Room";
+    ViewData["Title"] = "Aliyah Lounge Chat Room";
     Layout = null;          // Standalone, full-screen like the Messenger app
     string userId  = ViewBag.UserId;
     string adminId = ViewBag.AdminId;
@@ -12,10 +12,10 @@
     <meta name="theme-color" content="#ffffff" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="Aliya Lounge" />
+    <meta name="apple-mobile-web-app-title" content="Aliyah Lounge" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <title>Aliya Lounge Chat Room</title>
+    <title>Aliyah Lounge Chat Room</title>
     <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
     <link rel="stylesheet" href="~/css/chat-actions.css" asp-append-version="true" />
     <style>
@@ -187,11 +187,11 @@
 <!-- Header -->
 <header class="chat-header">
     <div class="head-avatar">
-        <div class="avatar"><img src="/icons/logo-256.png" alt="Aliya Lounge" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" /></div>
+        <div class="avatar"><img src="/icons/logo-256.png" alt="Aliyah Lounge" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" /></div>
         <span class="online-dot"></span>
     </div>
     <div class="head-info">
-        <h1>Aliya Lounge Chat Room</h1>
+        <h1>Aliyah Lounge Chat Room</h1>
         <small>Typically replies within minutes</small>
     </div>
 </header>
@@ -290,7 +290,7 @@
         if (!mine) {
             const face = document.createElement("div");
             face.className = "face";
-            face.innerHTML = '<div class="avatar sm"><img src="/icons/logo-256.png" alt="Aliya Lounge" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" /></div>';
+            face.innerHTML = '<div class="avatar sm"><img src="/icons/logo-256.png" alt="Aliyah Lounge" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" /></div>';
             row.appendChild(face);
         }
 
@@ -339,10 +339,10 @@
         return row;
     }
 
-    // "You replied to Aliya Lounge", "Aliya Lounge replied to you", …
+    // "You replied to Aliyah Lounge", "Aliyah Lounge replied to you", …
     function replyLabel(r, mine) {
         const origMine = r.senderId === myId;
-        return (mine ? "You" : "Aliya Lounge") + " replied to " + (origMine ? (mine ? "yourself" : "you") : (mine ? "Aliya Lounge" : "themself"));
+        return (mine ? "You" : "Aliyah Lounge") + " replied to " + (origMine ? (mine ? "yourself" : "you") : (mine ? "Aliyah Lounge" : "themself"));
     }
 
     // Builds messages (oldest first) following `prev`; returns them and the last one's details
@@ -396,12 +396,12 @@
         }
     }
 
-    // Top of the chat: a loading line, then the Aliya Lounge intro once everything is loaded
+    // Top of the chat: a loading line, then the Aliyah Lounge intro once everything is loaded
     topEl = document.createElement("div");
     topEl.className = "history-top";
     const intro = document.createElement("div");
     intro.className = "intro";
-    intro.innerHTML = '<div class="avatar"><img src="/icons/logo-256.png" alt="Aliya Lounge" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" /></div><h2>Aliya Lounge Chat Room</h2><p>Message us any time — we usually reply within minutes.</p>';
+    intro.innerHTML = '<div class="avatar"><img src="/icons/logo-256.png" alt="Aliyah Lounge" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" /></div><h2>Aliyah Lounge Chat Room</h2><p>Message us any time — we usually reply within minutes.</p>';
     intro.style.display = "none";
     messagesEl.append(topEl, intro);
 
@@ -618,7 +618,7 @@
     }
     function showReply(r) {
         replyTo = r;
-        composeBar.show("fa-reply", "Replying to " + (r.senderId === myId ? "yourself" : "Aliya Lounge"), ChatActions.snippet(r), cancelReply);
+        composeBar.show("fa-reply", "Replying to " + (r.senderId === myId ? "yourself" : "Aliyah Lounge"), ChatActions.snippet(r), cancelReply);
     }
     function cancelReply() { replyTo = null; composeBar.hide(); }
     input.addEventListener("keydown", e => { if (e.key === "Escape" && replyTo) { e.preventDefault(); cancelReply(); } });

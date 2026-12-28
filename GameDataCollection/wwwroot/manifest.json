@@ -1,8 +1,8 @@
 {
   "id": "/Chat/Index",
-  "name": "Aliya Lounge",
-  "short_name": "Aliya Lounge",
-  "description": "Chat, spin and win at Aliya Lounge",
+  "name": "Aliyah Lounge",
+  "short_name": "Aliyah Lounge",
+  "description": "Chat, spin and win at Aliyah Lounge",
   "start_url": "/Chat/Index",
   "scope": "/",
   "display": "standalone",

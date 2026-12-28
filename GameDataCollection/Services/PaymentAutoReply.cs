@@ -109,7 +109,7 @@ namespace GameDataCollection.Services
                     if (!string.IsNullOrEmpty(m.QrImagePath))
                         await SendAsync(adminId, userId, null, m.QrImagePath);
 
-                    _push.QueueToUsers(new[] { userId }, "New message from Aliya Lounge", $"Here's our {m.Name} 👇", "/Chat/Index");
+                    _push.QueueToUsers(new[] { userId }, "New message from Aliyah Lounge", $"Here's our {m.Name} 👇", "/Chat/Index");
                 }
             }
             catch (Exception ex)

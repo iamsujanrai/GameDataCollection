@@ -71,7 +71,7 @@ namespace GameDataCollection.Services
             var to = user.Email!;
             var body = EmailSender.VerifyCodeTemplate(user.FullName, code, CodeValidForText);
             // In the background so the page doesn't wait on the mail server
-            _ = Task.Run(() => EmailSender.EmailSend(to, $"{code} is your Aliya Lounge code", body));
+            _ = Task.Run(() => EmailSender.EmailSend(to, $"{code} is your Aliyah Lounge code", body));
             return 0;
         }
 

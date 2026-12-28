@@ -175,7 +175,7 @@ namespace GameDataCollection.Controllers
                 var body = EmailSender.PasswordResetTemplate(user.FullName, resetUrl);
 
                 // Send in the background so the response time doesn't reveal whether the account exists
-                _ = Task.Run(() => EmailSender.EmailSend(to, "Reset your Aliya Lounge password", body));
+                _ = Task.Run(() => EmailSender.EmailSend(to, "Reset your Aliyah Lounge password", body));
             }
 
             // Same message whether or not the account exists, so this page can't be used to find registered emails

@@ -91,7 +91,7 @@ window.ChatActions = (function () {
         const n = new Date(), p = v => String(v).padStart(2, "0");
         const m = /\.(jpe?g|png|gif|webp)(?:\?|$)/i.exec(src);
         const ext = m ? m[1].toLowerCase().replace("jpeg", "jpg") : ((type || "").split("/")[1] || "jpg").replace("jpeg", "jpg");
-        return "aliya-lounge-photo-" + n.getFullYear() + p(n.getMonth() + 1) + p(n.getDate()) + "-" + p(n.getHours()) + p(n.getMinutes()) + "." + ext;
+        return "aliyah-lounge-photo-" + n.getFullYear() + p(n.getMonth() + 1) + p(n.getDate()) + "-" + p(n.getHours()) + p(n.getMinutes()) + "." + ext;
     }
     async function downloadImage(src) {
         if (!src) return false;

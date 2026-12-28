@@ -545,7 +545,7 @@ namespace GameDataCollection.Controllers
                 await _hub.Clients.User(uid).SendAsync("NewMessageNotification");
             }
 
-            _push.QueueToUsers(userIds, "New message from Aliya Lounge", message ?? "📷 Photo", "/Chat/Index");
+            _push.QueueToUsers(userIds, "New message from Aliyah Lounge", message ?? "📷 Photo", "/Chat/Index");
 
             TempData["Success"] = $"Message sent to {userIds.Count} user(s).";
             return RedirectToAction(nameof(BulkMessage));

@@ -1,4 +1,4 @@
-// "Add to home screen" for Aliya Lounge.
+// "Add to home screen" for Aliyah Lounge.
 //  - Android / desktop Chrome, Edge, Samsung Internet: the browser's own install prompt (beforeinstallprompt).
 //  - iPhone / iPad: there is no prompt, so a sheet shows the Share → "Add to Home Screen" steps.
 // Markup hooks:
@@ -46,7 +46,7 @@
         justInstalled = true;
         render();
         closeSheet();
-        toast("Aliya Lounge was added to your home screen");
+        toast("Aliyah Lounge was added to your home screen");
     });
 
     // Android Chrome can tell us the app is already on the home screen (manifest "related_applications"),
@@ -145,11 +145,11 @@
         back = document.createElement("div");
         back.className = "ia-back";
         back.innerHTML =
-            '<div class="ia-sheet" role="dialog" aria-modal="true" aria-label="Add Aliya Lounge to your home screen">' +
-            '<div class="ia-head"><img src="/icons/icon-192.png" alt="" /><div><b>Add Aliya Lounge to your home screen</b>' +
+            '<div class="ia-sheet" role="dialog" aria-modal="true" aria-label="Add Aliyah Lounge to your home screen">' +
+            '<div class="ia-head"><img src="/icons/icon-192.png" alt="" /><div><b>Add Aliyah Lounge to your home screen</b>' +
             "<small>It opens full screen, like an app.</small></div></div>" +
             "<ol>" + steps().map(function (s, i) { return '<li><span class="ia-n">' + (i + 1) + "</span><span>" + s + "</span></li>"; }).join("") + "</ol>" +
-            (isIOS ? "" : '<div class="ia-note">Already installed? Open Aliya Lounge from your home screen.</div>') +
+            (isIOS ? "" : '<div class="ia-note">Already installed? Open Aliyah Lounge from your home screen.</div>') +
             '<button type="button" class="ia-ok">Got it</button></div>';
         back.addEventListener("click", function (e) {
             if (e.target === back || e.target.classList.contains("ia-ok")) closeSheet();
@@ -201,7 +201,7 @@
             el.innerHTML =
                 '<div class="ia-wrap"><div class="ia-banner">' +
                 '<img src="/icons/icon-192.png" alt="" />' +
-                '<div class="ia-txt"><b>Get the Aliya Lounge app</b><small>Add it to your home screen for one-tap access</small></div>' +
+                '<div class="ia-txt"><b>Get the Aliyah Lounge app</b><small>Add it to your home screen for one-tap access</small></div>' +
                 '<button type="button" class="ia-go">' + (isIOS ? "Add" : "Install") + "</button>" +
                 '<button type="button" class="ia-x" aria-label="Not now">&times;</button>' +
                 "</div></div>";

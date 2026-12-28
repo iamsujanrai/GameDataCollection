@@ -271,7 +271,7 @@ namespace GameDataCollection.Controllers
                 var body = EmailSender.PasswordResetByAdminTemplate(user.FullName, to, password, loginUrl);
 
                 // Send in the background so a slow mail server doesn't hold up the page
-                _ = Task.Run(() => EmailSender.EmailSend(to, "Your Aliya Lounge password has been reset", body));
+                _ = Task.Run(() => EmailSender.EmailSend(to, "Your Aliyah Lounge password has been reset", body));
             }
 
             // Shown once on the user list so the admin can pass it on if the email doesn't arrive

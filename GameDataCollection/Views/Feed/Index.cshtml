@@ -14,16 +14,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Aliya Lounge" />
+    <meta name="apple-mobile-web-app-title" content="Aliyah Lounge" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <title>Home - Aliya Lounge</title>
+    <title>Home - Aliyah Lounge</title>
     <link rel="stylesheet" href="~/plugins/fontawesome-free/css/all.min.css" />
     <link rel="stylesheet" href="~/css/feed.css" asp-append-version="true" />
 </head>
 <body>
 <header class="feed-head">
-    <div class="logo"><img src="/icons/logo-256.png" alt="Aliya Lounge" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" /></div>
+    <div class="logo"><img src="/icons/logo-256.png" alt="Aliyah Lounge" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" /></div>
     <h1>Home</h1>
     <a class="head-btn" href="/Notifications" aria-label="Notifications"><i class="fas fa-bell"></i></a>
 </header>
@@ -37,9 +37,9 @@
         {
             <article class="post@(p.IsOffer ? " offer" : "")" id="post-@p.Id">
                 <div class="post-head">
-                    <div class="avatar"><img src="/icons/logo-256.png" alt="Aliya Lounge" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" /></div>
+                    <div class="avatar"><img src="/icons/logo-256.png" alt="Aliyah Lounge" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" /></div>
                     <div class="who">
-                        <b>Aliya Lounge</b>
+                        <b>Aliyah Lounge</b>
                         <small><span class="ago" data-utc="@Utc(p.CreatedAt)"></span>@if (p.IsPinned) {<span> · <i class="fas fa-thumbtack"></i> Pinned</span>}</small>
                     </div>
                     @if (p.IsOffer)
@@ -67,7 +67,7 @@
             <div class="empty">
                 <i class="fas fa-newspaper"></i>
                 <b>Nothing here yet</b>
-                <span>News and offers from Aliya Lounge will show up here.</span>
+                <span>News and offers from Aliyah Lounge will show up here.</span>
             </div>
         }
 
