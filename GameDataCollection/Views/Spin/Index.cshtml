@@ -208,6 +208,28 @@
         }
         #spinBtn:active:not(:disabled) { transform: translateY(0); }
         #spinBtn:disabled { opacity: .55; cursor: not-allowed; }
+        /* Not verified: the button still answers a tap (with the reason) but looks locked */
+        #spinBtn.locked { filter: grayscale(.85); opacity: .7; }
+        #spinBtn.locked::before { display: none; }
+        #spinBtn.locked:hover { transform: none; }
+        .verify-card {
+            display: flex; align-items: center; gap: 12px; text-align: left;
+            margin: 12px auto 0; max-width: 420px; padding: 12px 14px; border-radius: 16px;
+            background: rgba(255,255,255,.95); color: #1c1e21; box-shadow: 0 8px 24px rgba(0,0,0,.25);
+        }
+        .verify-card[hidden] { display: none; }
+        .verify-card > i { width: 40px; height: 40px; border-radius: 50%; flex: none; background: #fff4d6; color: #c98a00; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+        .verify-card .vc-txt { flex: 1; min-width: 0; line-height: 1.3; }
+        .verify-card .vc-txt b { display: block; font-size: 15px; }
+        .verify-card .vc-txt small { display: block; font-size: 13px; color: #65676b; margin-top: 2px; }
+        .verify-card { flex-wrap: wrap; }
+        .verify-card [hidden] { display: none !important; }
+        .verify-card .vc-act { flex: 1 1 100%; }
+        .verify-card form { margin: 0; }
+        .verify-card .vc-go { width: 100%; justify-content: center; height: 42px; padding: 0 14px; border: 0; border-radius: 19px; background: #0084ff; color: #fff;
+                              font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+        .verify-card.pulse { animation: vc-pulse .6s ease-in-out 2; }
+        @@keyframes vc-pulse { 50% { transform: scale(1.04); box-shadow: 0 0 0 4px rgba(255,210,63,.8), 0 8px 24px rgba(0,0,0,.25); } }
         #spinBtn:disabled::before { display: none; }
 
         /* ── Status & Winner ── */
@@ -475,6 +497,19 @@ else
         <div class="spins-pill" id="spinsPill" aria-live="polite">
             <span class="num" id="spinsNum">–</span>
             <span class="txt"><b id="spinsTitle">Spins available</b><small id="spinsSub"></small></span>
+        </div>
+        <!-- Only verified users can spin: shown when the email isn't verified yet -->
+        <div class="verify-card" id="verifyCard" hidden>
+            <i class="fas fa-lock"></i>
+            <div class="vc-txt"><b>Verify your email to spin</b><small id="verifyText">We'll email you a 6-digit code. It only takes a minute.</small></div>
+            <div class="vc-act">
+                <form method="post" action="/Account/SendVerifyCode" id="verifyForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="/Spin/Index" />
+                    <button type="submit" class="vc-go"><i class="fas fa-envelope" style="margin-right:7px"></i>Verify email</button>
+                </form>
+                <a class="vc-go" id="setupLink" href="/Profile/EditDetails" hidden>Set up account</a>
+            </div>
         </div>
         @if (hasRules)
         {
@@ -1108,8 +1143,19 @@ else
         })();
     }
 
+    // Only verified users can spin; the page still opens so they can see their spins
+    function locked() { return !PREVIEW && spinStatus != null && spinStatus.verified === false; }
+
     async function spin() {
         if (isSpinning) return;
+        if (locked()) {
+            statusEl.textContent = spinStatus.hasEmail ? '🔒 Verify your email to spin.' : '🔒 Set up your account and verify your email to spin.';
+            winnerEl.textContent = '';
+            const card = document.getElementById('verifyCard');
+            card.classList.remove('pulse'); void card.offsetWidth; card.classList.add('pulse');
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
         XmasSound.unlock();          // must happen inside the tap for phones to allow sound
         isSpinning = true;
         spinBtn.disabled = true;
@@ -1200,7 +1246,23 @@ else
     let countdownTimer = null;
 
     function syncSpinButton() {
-        spinBtn.disabled = isSpinning || (spinStatus != null && spinStatus.total <= 0);
+        const lock = locked();
+        spinBtn.classList.toggle('locked', lock);
+        spinBtn.innerHTML = lock ? '<i class="fas fa-lock"></i> SPIN' : 'SPIN';
+        // A locked button stays tappable so it can say why
+        spinBtn.disabled = !lock && (isSpinning || (spinStatus != null && spinStatus.total <= 0));
+        const card = document.getElementById('verifyCard');
+        if (card) {
+            card.hidden = !lock;
+            if (lock) {
+                const hasEmail = !!spinStatus.hasEmail;
+                document.getElementById('verifyForm').hidden = !hasEmail;
+                document.getElementById('setupLink').hidden = hasEmail;
+                document.getElementById('verifyText').textContent = hasEmail
+                    ? "We'll email you a 6-digit code. It only takes a minute."
+                    : 'Add your email in Profile, then verify it to start spinning.';
+            }
+        }
     }
 
     function untilText(ms) {
@@ -1244,6 +1306,9 @@ else
 
         // The hint under SPIN matches whether a spin is available
         const tapHint = 'Tap SPIN to try your luck!', waitHint = 'Come back when your next spin is ready.';
+        const lockHint = '🔒 Verify your email to spin.';
+        if (locked()) { if (!isSpinning && (statusEl.textContent === tapHint || statusEl.textContent === waitHint)) statusEl.textContent = lockHint; }
+        else if (statusEl.textContent === lockHint) statusEl.textContent = n > 0 ? tapHint : waitHint;
         if (!isSpinning && n <= 0 && statusEl.textContent === tapHint) statusEl.textContent = waitHint;
         if (!isSpinning && n > 0 && statusEl.textContent === waitHint) statusEl.textContent = tapHint;
 

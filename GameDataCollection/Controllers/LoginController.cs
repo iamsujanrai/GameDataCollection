@@ -258,6 +258,7 @@ namespace GameDataCollection.Controllers
         // Admins see who is verified beside the name in the chat.
 
         private const string ProfileUrl = "/Profile/Index";
+        private const string VerifyReturnCookie = "verify_return";
 
         /// <summary>The logged-in user, if their email isn't verified yet.</summary>
         private async Task<User?> CurrentUnverifiedAsync()
@@ -271,8 +272,15 @@ namespace GameDataCollection.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Route("SendVerifyCode")]
-        public async Task<IActionResult> SendVerifyCode()
+        public async Task<IActionResult> SendVerifyCode(string? returnUrl = null)
         {
+            // Started from another page (e.g. Spin): go back there once verified
+            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+                Response.Cookies.Append(VerifyReturnCookie, returnUrl, new CookieOptions
+                {
+                    HttpOnly = true, Secure = Request.IsHttps, SameSite = SameSiteMode.Lax, MaxAge = TimeSpan.FromHours(1)
+                });
+
             var user = await CurrentUnverifiedAsync();
             if (user == null)
             {
@@ -338,7 +346,9 @@ namespace GameDataCollection.Controllers
             }
 
             _notyf.Success("Your email is verified.");
-            return Redirect(ProfileUrl);
+            var back = Request.Cookies[VerifyReturnCookie];
+            Response.Cookies.Delete(VerifyReturnCookie);
+            return Redirect(!string.IsNullOrEmpty(back) && Url.IsLocalUrl(back) ? back : ProfileUrl);
         }
 
         [Authorize]
