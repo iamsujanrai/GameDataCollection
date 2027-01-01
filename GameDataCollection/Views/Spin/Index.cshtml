@@ -245,6 +245,8 @@
             text-shadow: 0 0 12px rgba(255,215,0,.6);
         }
         #winner.error { color: #ff6b6b; text-shadow: none; }
+        #spinTime { margin-top: 6px; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.75); }
+        #spinTime[hidden] { display: none; }
 
         /* ── Spins available ── */
         .spins-pill {
@@ -551,6 +553,7 @@ else
     <div class="status-wrap">
         <div id="status">Tap SPIN to try your luck!</div>
         <div id="winner"></div>
+        <div id="spinTime" hidden></div>
     </div>
 </div>
 
@@ -734,6 +737,17 @@ else
     const pointer  = document.getElementById('pointer');
     const statusEl = document.getElementById('status');
     const winnerEl = document.getElementById('winner');
+    // Date and time of the spin, in the user's own time zone (hidden = cleared)
+    const spinTimeEl = document.getElementById('spinTime');
+    function showSpinTime(utc) {
+        if (utc === null) { spinTimeEl.hidden = true; spinTimeEl.textContent = ''; return; }
+        const d = utc ? new Date(utc) : new Date();
+        const when = isNaN(d) ? new Date() : d;
+        spinTimeEl.textContent = '🕒 Spun on ' + when.toLocaleString(undefined, {
+            month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'
+        });
+        spinTimeEl.hidden = false;
+    }
     const spinBtn  = document.getElementById('spinBtn');
 
     const wctx = wheelCv.getContext('2d');
@@ -1161,6 +1175,7 @@ else
         spinBtn.disabled = true;
         winnerEl.textContent = '';
         winnerEl.className   = '';
+        showSpinTime(null);
         statusEl.textContent = 'Spinning…';
 
         let data;
@@ -1222,6 +1237,7 @@ else
                 statusEl.textContent = '🎁 Free spin! Spin again';
                 winnerEl.textContent = `${data.prizeLabel} — you got ${freeSpins} free spin${freeSpins === 1 ? '' : 's'}!`;
                 winnerEl.className   = '';
+                showSpinTime(data.spunAtUtc);
                 isSpinning = false;
                 if (PREVIEW) { syncSpinButton(); return; }
                 refreshSpins(false).then(() => renderSpins(true));
@@ -1234,6 +1250,7 @@ else
             if (pts > 0 && !/point/i.test(data.prizeLabel || '')) winnerEl.textContent += ` (+${pts.toLocaleString()} points)`;
             if (freeSpins > 0) winnerEl.textContent += ` + ${freeSpins} free spin${freeSpins === 1 ? '' : 's'}`;
             winnerEl.className   = '';
+            showSpinTime(data.spunAtUtc);
             isSpinning = false;
             syncSpinButton();
             if (freeSpins > 0 && !PREVIEW) refreshSpins(false).then(() => renderSpins(true));

@@ -20,5 +20,6 @@
         public int PrizeSpins { get; set; }      // free spins given (e.g. "Try Again")
         public int PrizeIndex { get; set; }      // which slice
         public double FinalRotationDeg { get; set; } // degrees to rotate the wheel
+        public DateTime? SpunAtUtc { get; set; }   // when the spin was saved (shown on the Spin page in local time)
     }
 }

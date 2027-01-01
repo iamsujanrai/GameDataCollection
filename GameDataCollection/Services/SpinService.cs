@@ -115,7 +115,8 @@ namespace GameDataCollection.Services
                 PrizePoints = prize.Points,
                 PrizeSpins = prize.BonusSpins,
                 PrizeIndex = prizeIndex,
-                FinalRotationDeg = 0
+                FinalRotationDeg = 0,
+                SpunAtUtc = DateTime.SpecifyKind(history.SpunAt, DateTimeKind.Utc)
             };
         }
 
